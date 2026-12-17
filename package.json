@@ -1,0 +1,20 @@
+{
+  "name": "agentlings",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "gallery": "node scripts/export-gallery.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.65.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.4"
+  },
+  "dependencies": {
+    "@fontsource-variable/nunito": "^5.3.1"
+  }
+}

@@ -1,0 +1,311 @@
+import { crewIn, desksIn } from '../core/rooms';
+import type { OfficeStore } from '../core/store';
+import type { RoomId } from '../core/types';
+import { Actor } from './actor';
+import { drawAgentSprite } from './agentSprite';
+import { CritterBody } from './critters/CritterBody';
+import { glow, seen, setSeen, shadow, type C } from './draw';
+import { buildWalkGrid, CUB, cubicleAt, LAYOUTS, seatOf, yardOf, type Layout } from './layout';
+import { drawCritterBubble, drawNameTag, drawStatus, drawWorkParticles } from './overlay';
+import { drawArmchair, drawBoard, drawCat, drawChair, drawCoffeeBar, drawCubicle, drawDecorGlow, drawLongTable, drawStool, drawTable, drawTreeLive, drawTreeSprite, drawWallBulbs, drawWallDecorStatic, hangLights, trainCars, type Lights } from './props';
+import { drawAmbient, drawFire, drawOutdoorSnow, drawStaticRoom, drawWindowSnow, windowGlass } from './room';
+
+const PANELS = ['#c9766a', '#d9a05b', '#7f9f78', '#7d97b5', '#b98a9e', '#c99a6a'];
+const layer = () => document.createElement('canvas');
+const ease = (from: number, to: number, dt: number, rate = 7) => from + (to - from) * (1 - Math.exp(-dt * rate));
+const clamp = (v: number, hi: number) => Math.max(0, Math.min(hi, v));
+/** The light map is blurry by nature, so a quarter of the resolution is plenty. */
+const LIGHT_RES = 0.25;
+
+/** CSS pixels covered by floating controls. The room is framed in what is left. */
+export interface Insets { right: number; top: number; bottom: number }
+
+export class Scene {
+  private ctx: C;
+  private room!: RoomId;
+  private L!: Layout;
+  private lights!: Lights;
+  private actors: Actor[] = [];
+  private critters: CritterBody[] = [];
+  private power = new Map<string, number>();
+  private xmas: number;
+  private bg = layer();
+  private decor = layer();
+  private tree = layer();
+  private ambient = layer();
+  private light = layer();
+  private scale = 1;
+  private ox = 0;
+  private oy = 0;
+  /** Horizontal camera offset in device pixels. Non-zero only when the room is wider than the view. */
+  private pan = 0;
+  private panTo = 0;
+  private maxPan = 0;
+  private freeW = 1;
+  private follow: string | null = null;
+  private close = false;
+  private hover: string | null = null;
+  private last = 0;
+  private raf = 0;
+  private calm = matchMedia('(prefers-reduced-motion: reduce)');
+  /** Told after every re-frame whether zooming would change anything. */
+  onFrame: (f: { close: boolean; canZoom: boolean; canPan: boolean }) => void = () => {};
+
+  constructor(private canvas: HTMLCanvasElement, private store: OfficeStore, private insets: () => Insets) {
+    this.ctx = canvas.getContext('2d', { alpha: false })!;
+    const s = store.get();
+    s.cubicles.forEach((c) => this.power.set(c.id, c.enabled ? 1 : 0));
+    this.xmas = s.decor.christmas ? 1 : 0;
+    this.enter(s.room);
+    let selected = s.selectedId;
+    store.subscribe((n) => {
+      if (n.room !== this.room) { this.enter(n.room); this.refit(); }
+      if (n.selectedId !== selected) this.follow = selected = n.selectedId;
+    });
+    new ResizeObserver(() => this.refit()).observe(canvas.parentElement!);
+    this.bindPointer();
+  }
+
+  /** Put the visible crew in a room. Their state carries on untouched. */
+  private enter(room: RoomId) {
+    const s = this.store.get(), desks = desksIn(s);
+    this.room = room;
+    this.L = LAYOUTS[room];
+    this.lights = hangLights(this.L);
+    buildWalkGrid(this.L, desks);
+    const standing = this.L.spots.filter((p) => !p.sit);
+    this.actors = crewIn(s).map((a, i) => {
+      const desk = desks.find((c) => c.id === a.deskId && c.enabled);
+      return new Actor(a, desk && a.status !== 'walking' ? seatOf(this.L, desk) : standing[i % standing.length], this.L);
+    });
+    this.critters = s.critters.map((k) => new CritterBody(k, yardOf(this.L)));
+    this.hover = null;
+    const el = this.canvas.parentElement!;
+    // Small rooms open whole. Wide rooms, and any room on a phone, open close up.
+    this.close = room === 'lodge' || el.clientWidth < el.clientHeight;
+    this.maxPan = 0;
+  }
+
+  setClose(close: boolean) { this.close = close; this.refit(); }
+
+  private bindPointer() {
+    const { canvas } = this;
+    let drag: { x: number; pan: number; moved: boolean } | null = null;
+    canvas.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, pan: this.panTo, moved: false }; canvas.setPointerCapture(e.pointerId); });
+    canvas.addEventListener('pointermove', (e) => {
+      if (drag && this.maxPan && (drag.moved || Math.abs(e.clientX - drag.x) > 5)) {
+        drag.moved = true; this.follow = null; this.hover = null;
+        this.panTo = this.pan = clamp(drag.pan - (e.clientX - drag.x) * this.dpr, this.maxPan);
+      } else this.hover = this.hit(e);
+      canvas.style.cursor = drag?.moved ? 'grabbing' : this.hover ? 'pointer' : this.maxPan ? 'grab' : 'default';
+    });
+    canvas.addEventListener('pointerup', (e) => { if (drag && !drag.moved) this.store.select(this.hit(e)); drag = null; });
+    canvas.addEventListener('pointercancel', () => (drag = null));
+    canvas.addEventListener('pointerleave', () => (this.hover = null));
+    canvas.addEventListener('wheel', (e) => {
+      if (!this.maxPan) return;
+      e.preventDefault(); this.nudge((e.deltaX || e.deltaY) * (e.deltaMode ? 30 : 1));
+    }, { passive: false });
+    addEventListener('keydown', (e) => {
+      const el = e.target as HTMLElement;
+      if (el.matches?.('textarea, input')) return;
+      if (e.key === 'ArrowLeft') this.nudge(-260);
+      if (e.key === 'ArrowRight') this.nudge(260);
+    });
+  }
+
+  private nudge(px: number) { this.follow = null; this.panTo = clamp(this.panTo + px * this.dpr, this.maxPan); }
+  private get dpr() { return Math.min(2, devicePixelRatio || 1); }
+
+  start() {
+    const tick = (now: number) => {
+      const dt = Math.min(0.05, (now - this.last) / 1000 || 0);
+      this.last = now;
+      this.update(dt);
+      this.render(now / 1000);
+      this.raf = requestAnimationFrame(tick);
+    };
+    this.raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(this.raf);
+  }
+
+  private hit(e: PointerEvent): string | null {
+    const r = this.canvas.getBoundingClientRect(), k = this.canvas.width / r.width;
+    const x = ((e.clientX - r.left) * k - this.ox + this.pan) / this.scale, y = ((e.clientY - r.top) * k - this.oy) / this.scale;
+    const hits = this.actors.filter((a) => Math.abs(x - a.x) < 28 && y > a.y - 112 && y < a.y + 12);
+    return hits.sort((a, b) => b.y - a.y)[0]?.agent.id ?? null;
+  }
+
+  /** Re-frame the room and redraw every cached layer. Call when the controls change size. */
+  refit() {
+    const el = this.canvas.parentElement!, { dpr, L } = this, V = L.view, inset = this.insets();
+    const w = Math.max(1, Math.round(el.clientWidth * dpr)), h = Math.max(1, Math.round(el.clientHeight * dpr));
+    const freeW = Math.max(1, w - inset.right * dpr), freeH = Math.max(1, h - (inset.top + inset.bottom) * dpr);
+    const whole = Math.min(freeW / V.w, freeH / V.h), tall = freeH / V.h, canZoom = tall > whole * 1.08;
+    setSeen(-Infinity, Infinity); // Cached layers cover the whole room, not just the view.
+    const at = this.maxPan ? this.panTo / this.maxPan : 0.5;
+    this.canvas.width = w; this.canvas.height = h; this.freeW = freeW;
+    this.scale = this.close && canZoom ? tall : whole;
+    const roomW = V.w * this.scale;
+    this.maxPan = Math.max(0, Math.round(roomW - freeW));
+    this.ox = Math.round(Math.max(0, (freeW - roomW) / 2) - V.x * this.scale);
+    this.oy = inset.top * dpr + (freeH - V.h * this.scale) / 2 - V.y * this.scale;
+    this.pan = this.panTo = at * this.maxPan;
+
+    const full = { x: -this.ox / this.scale, y: -this.oy / this.scale, w: (w + this.maxPan) / this.scale, h: h / this.scale };
+    drawStaticRoom(this.prep(this.bg, 1, w + this.maxPan), L, full);
+    drawWallDecorStatic(this.prep(this.decor, 1, w + this.maxPan), L, this.lights);
+    drawAmbient(this.prep(this.ambient, LIGHT_RES, w + this.maxPan), L, full);
+    this.prep(this.light, LIGHT_RES, w);
+    const k = this.scale * L.tree.scale;
+    this.tree.width = Math.ceil(170 * k); this.tree.height = Math.ceil(210 * k);
+    const tc = this.tree.getContext('2d')!;
+    tc.scale(k, k); tc.translate(85, 180); tc.lineJoin = 'round';
+    drawTreeSprite(tc);
+    this.onFrame({ close: this.close, canZoom, canPan: this.maxPan > 0 });
+    this.render(performance.now() / 1000); // Resizing clears the canvas, so avoid a blank frame.
+  }
+
+  private prep(cv: HTMLCanvasElement, res: number, width: number): C {
+    cv.width = Math.ceil(width * res); cv.height = Math.ceil(this.canvas.height * res);
+    const c = cv.getContext('2d')!;
+    c.setTransform(this.scale * res, 0, 0, this.scale * res, this.ox * res, this.oy * res);
+    c.lineJoin = 'round';
+    return c;
+  }
+
+  private update(dt: number) {
+    const s = this.store.get(), desks = desksIn(s);
+    this.xmas = ease(this.xmas, s.decor.christmas ? 1 : 0, dt);
+    for (const c of s.cubicles) this.power.set(c.id, ease(this.power.get(c.id)!, c.enabled ? 1 : 0, dt));
+    for (const a of this.actors) {
+      const agent = s.agents.find((g) => g.id === a.agent.id);
+      if (agent) a.update(dt, agent, desks, this.actors);
+    }
+    for (const b of this.critters) {
+      const k = s.critters.find((g) => g.id === b.critter.id);
+      if (k) b.update(dt, k);
+    }
+    const target = this.actors.find((a) => a.agent.id === this.follow);
+    if (target) this.panTo = clamp(target.x * this.scale + this.ox - this.freeW / 2, this.maxPan);
+    this.pan = this.calm.matches ? this.panTo : ease(this.pan, this.panTo, dt, 5);
+  }
+
+  private render(t: number) {
+    const c = this.ctx, s = this.store.get(), { scale, oy, L, lights } = this, pan = Math.round(this.pan), ox = this.ox - pan;
+    const vis = { x: -ox / scale, y: -oy / scale, w: this.canvas.width / scale, h: this.canvas.height / scale };
+    const cubicles = desksIn(s);
+    setSeen(vis.x, vis.x + vis.w);
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.drawImage(this.bg, -pan, 0);
+    c.setTransform(scale, 0, 0, scale, ox, oy);
+    c.lineJoin = 'round';
+    drawWindowSnow(c, L, t); windowGlass(c, L); drawFire(c, L, t);
+    if (this.xmas > 0.01) {
+      c.globalAlpha = this.xmas;
+      c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(this.decor, -pan, 0); c.setTransform(scale, 0, 0, scale, ox, oy);
+      drawWallBulbs(c, lights, t);
+      c.globalAlpha = 1;
+    }
+
+    // Painter's order by the y of whatever touches the floor.
+    const { table, board, coffee, chairs, tree, longTable, cat } = L;
+    const items: { y: number; draw: () => void }[] = [
+      { y: table.y, draw: () => drawTable(c, table, t, this.xmas) },
+      { y: board.y, draw: () => drawBoard(c, board) },
+      { y: coffee.y, draw: () => drawCoffeeBar(c, coffee, t, this.xmas) },
+      ...chairs.map((p) => ({ y: p.y - 8, draw: () => drawArmchair(c, p) })),
+    ];
+    if (longTable && seen(longTable.x, 160)) {
+      items.push({ y: longTable.y, draw: () => drawLongTable(c, longTable, t, this.xmas) });
+      for (const p of L.spots) if (p.id.startsWith('bench')) items.push({ y: p.y - 1, draw: () => drawStool(c, p) });
+    }
+    if (cat) items.push({ y: cat.y, draw: () => drawCat(c, cat, t) });
+    if (this.xmas > 0.01 && seen(tree.x, 160)) {
+      items.push({ y: tree.y, draw: () => {
+        c.save(); c.translate(tree.x, tree.y); c.scale(this.xmas * tree.scale, this.xmas * tree.scale);
+        c.drawImage(this.tree, -85, -180, 170, 210);
+        drawTreeLive(c, t); c.restore();
+      } });
+      if (tree.train) items.push(...trainCars(c, tree, t, this.xmas));
+    }
+    cubicles.forEach((cub, i) => {
+      const p = cubicleAt(L, cub), seat = seatOf(L, cub), sitter = this.actors.find((a) => a.seated && a.spot.id === cub.id);
+      if (!seen(seat.x, 120)) return;
+      const panel = PANELS[i % PANELS.length], colour = cub.enabled ? panel : '#80736e';
+      items.push({ y: p.y + CUB.deskBottom, draw: () => drawCubicle(c, p, this.power.get(cub.id)!, sitter?.agent.status === 'working', panel, this.xmas, t, i + 1) });
+      items.push({ y: seat.y - 1, draw: () => {
+        const dy = cub.enabled ? 0 : -10; // Tucked in when vacant.
+        drawChair(c, seat.x, seat.y + dy, colour, 'base');
+        if (sitter?.dir === 'down') drawChair(c, seat.x, seat.y, colour, 'behind');
+      } });
+      if (!sitter || sitter.dir === 'up') items.push({ y: seat.y + 1, draw: () => drawChair(c, seat.x, seat.y + (cub.enabled ? 0 : -10), colour, 'front') });
+    });
+    for (const a of this.actors) if (seen(a.x, 60)) items.push({ y: a.y, draw: () => this.drawActor(a, t) });
+    for (const b of this.critters) items.push({ y: b.y, draw: () => b.draw(c, t, this.xmas > 0.5, scale) });
+    items.sort((a, b) => a.y - b.y).forEach((i) => i.draw());
+    c.globalAlpha = 1;
+
+    this.renderLight(t, pan);
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.globalCompositeOperation = 'multiply';
+    c.drawImage(this.light, 0, 0, this.canvas.width, this.canvas.height);
+    c.setTransform(scale, 0, 0, scale, ox, oy);
+    c.globalCompositeOperation = 'lighter';
+    if (this.xmas > 0.01) { c.globalAlpha = this.xmas; drawDecorGlow(c, L, lights, t); c.globalAlpha = 1; }
+    glow(c, L.fire.x, 168, 110 + Math.sin(t * 8) * 5, '255,130,50', 0.42);
+    for (const cub of cubicles) {
+      const p = cubicleAt(L, cub), k = this.power.get(cub.id)!;
+      glow(c, p.x + 31, p.y + 22, 52, '255,190,90', 0.42 * k);
+      glow(c, p.x + CUB.w / 2, p.y + 10, 62, '110,220,210', 0.2 * k);
+    }
+    c.globalCompositeOperation = 'source-over';
+    drawOutdoorSnow(c, L, t, vis);
+
+    for (const b of this.critters) drawCritterBubble(c, b.critter.name, b.x, b.top);
+    if (cat) drawCritterBubble(c, 'Cat', cat.x, cat.y - 26);
+    for (const a of this.actors) if (a.agent.status === 'working' && a.arrived) drawWorkParticles(c, a, t);
+    for (const a of [...this.actors].sort((p, q) => p.y - q.y)) {
+      drawStatus(c, a, t);
+      if (a.agent.id === this.hover || a.agent.id === s.selectedId) drawNameTag(c, a);
+    }
+  }
+
+  private drawActor(a: Actor, t: number) {
+    const c = this.ctx, { status, look } = a.agent, offset = a.agent.id.length * 1.7, upset = status === 'error';
+    const sx = upset && !this.calm.matches ? Math.sin(t * 46) * (a.statusAge < 0.8 ? 3.5 : 1.3) : 0;
+    if (a.agent.id === this.store.get().selectedId) {
+      c.save(); c.setLineDash([9, 6]); c.lineDashOffset = -t * 14; c.strokeStyle = '#fffaf0'; c.lineWidth = 3.5;
+      c.beginPath(); c.ellipse(a.x, a.y, 30, 13, 0, 0, Math.PI * 2); c.stroke(); c.restore();
+    }
+    if (!a.seated) shadow(c, a.x, a.y, 19, 7, 0.3);
+    c.save(); c.translate(a.x + sx, a.y - (a.seated ? 7 : 0));
+    const working = status === 'working' && a.arrived;
+    drawAgentSprite(c, look, {
+      t: t + offset, dir: working && !a.atDesk ? 'down' : a.dir, stride: a.stride, moving: a.moving, seated: a.seated, typing: working,
+      laptop: working && !a.atDesk, mug: a.arrived && a.spot.id === 'chairL' && status === 'idle',
+      mood: !a.arrived ? 'calm' : upset ? 'upset' : status === 'needs_input' ? 'asking' : 'calm',
+    });
+    c.restore();
+  }
+
+  private renderLight(t: number, pan: number) {
+    const { L, scale } = this, c = this.light.getContext('2d')!, k = scale * LIGHT_RES;
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.drawImage(this.ambient, -pan * LIGHT_RES, 0);
+    c.setTransform(k, 0, 0, k, (this.ox - pan) * LIGHT_RES, this.oy * LIGHT_RES);
+    c.globalCompositeOperation = 'lighter';
+    glow(c, L.fire.x, 215, 390 + Math.sin(t * 7) * 9 + Math.sin(t * 13) * 5, '255,170,90', 0.62);
+    glow(c, (L.board.x + L.coffee.x) / 2, 590, 290, '255,190,120', 0.35);
+    if (L.longTable) glow(c, L.longTable.x, L.longTable.y - 20, 270, '255,195,120', 0.45);
+    glow(c, L.door, 660, 220, '255,190,120', 0.25);
+    for (const cub of desksIn(this.store.get())) { const p = cubicleAt(L, cub); glow(c, p.x + CUB.w / 2, p.y + 45, 175, '255,200,125', 0.58 * this.power.get(cub.id)!); }
+    // Keep critters in their true colours out in the blue snow light.
+    for (const b of this.critters) glow(c, b.x, b.y - 40, 105, '255,205,140', 0.6);
+    if (this.xmas > 0.01) {
+      glow(c, L.tree.x, L.tree.y - 70, 210 * L.tree.scale, '255,205,120', 0.5 * this.xmas);
+      for (let x = 130; x < L.r; x += 130) glow(c, x, 70, 130, '255,200,130', 0.3 * this.xmas);
+    }
+    c.globalCompositeOperation = 'source-over';
+  }
+}
