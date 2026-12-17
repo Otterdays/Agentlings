@@ -29,12 +29,14 @@ Open `/sheet.html` while the app runs to see a design in 25 positions, in a 5 by
 
 ## Website
 
+Live at **https://otterdays.github.io/Agentlings/**.
+
 `website/` is a plain static gallery of everything drawn so far: a wall of square pictures, five across, each centred in its box. Click one to see it whole. Open `website/index.html` to view it.
 
 - `npm run gallery` re-renders every picture from the app into `website/images`. Run it after the art changes, and never edit that folder by hand. The first time on a new computer, run `npx playwright install chromium`.
 - New rooms and designs are added to the wall in `scripts/export-gallery.mjs`.
 - To hang more or fewer pictures in a row, change `--columns` in `website/style.css`. Phones use three.
-- `.github/workflows/pages.yml` publishes the folder to GitHub Pages on every push to `main` that changes it. In the GitHub repository, set Settings, Pages, Source to **GitHub Actions** once.
+- `.github/workflows/pages.yml` publishes the folder to GitHub Pages on every push to `main` that changes it.
 
 ## Rooms
 
