@@ -113,7 +113,9 @@ function hat(c: C, look: AgentLook, back: boolean, side: boolean, p: Pose) {
       else path(c, 'M-20 6Q-23 -21 0 -21T20 6Q17 -11 0 -11T-20 6Z', '#c9926a', 2.4);
       break;
     case 'elf':
-      path(c, `M-18 -8Q-12 -24 ${4 + sway} -43Q8 -22 18 -8Z`, look.hatColour ?? '#4d9a5c');
+      // Sways, so it is drawn line by line. path() remembers every shape it is given.
+      c.beginPath(); c.moveTo(-18, -8); c.quadraticCurveTo(-12, -24, 4 + sway, -43); c.quadraticCurveTo(8, -22, 18, -8); c.closePath();
+      c.fillStyle = look.hatColour ?? '#4d9a5c'; c.fill(); c.lineWidth = 2.5; c.strokeStyle = INK; c.stroke();
       path(c, 'M-20 -12L20 -12L17 -4L11 -9L6 -3L0 -9L-6 -3L-11 -9L-17 -4Z', '#d8423c', 2.2);
       oval(c, 4 + sway, -43, 4, 4, '#f2c14e', 2);
       break;

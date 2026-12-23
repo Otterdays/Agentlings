@@ -5,7 +5,7 @@ import type { Actor } from './actor';
 const FONT = '"Nunito Variable", system-ui, sans-serif';
 
 function bubble(c: C, w: number, h: number, fill: string) {
-  c.beginPath(); c.roundRect(-w / 2, -h - 8, w, h, Math.min(11, h / 2)); c.moveTo(-6, -9); c.lineTo(0, 0); c.lineTo(6, -9);
+  c.beginPath(); c.roundRect(-w / 2, -h - 8, w, h, Math.min(11, h / 2)); c.moveTo(6, -9); c.lineTo(0, 0); c.lineTo(-6, -9);
   c.lineJoin = 'round'; c.strokeStyle = INK; c.lineWidth = 5; c.stroke(); c.fillStyle = fill; c.fill();
 }
 

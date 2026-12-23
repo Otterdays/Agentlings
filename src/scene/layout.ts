@@ -152,6 +152,9 @@ function clear(a: Pt, b: Pt) {
   return true;
 }
 
+/** The nearest place something small can stand. */
+export const freeSpot = (p: Pt): Pt => (blocked[cell(p)] ? centre(nearestFree(p)) : p);
+
 /** Breadth-first search, then straighten by line of sight. */
 export function findPath(from: Pt, to: Pt): Pt[] {
   const s = nearestFree(from), g = nearestFree(to);

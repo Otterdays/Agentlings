@@ -39,10 +39,12 @@ export interface DecorConfig {
   christmas: boolean;
 }
 
-export type CritterSpecies = 'reindeer';
+export type CritterSpecies = 'reindeer' | 'cat';
 /** Versions of a species' model. Same animal and brain, different drawing method. */
 export type CritterModel = 'v1' | 'v2';
-export type CritterAction = 'walk' | 'graze' | 'look' | 'rest';
+export type CritterAction = 'walk' | 'graze' | 'look' | 'rest' | 'run' | 'sit' | 'groom' | 'loaf' | 'sleep' | 'stretch' | 'play' | 'knead' | 'purr';
+/** Named places an animal can head for. Each room decides where they are. */
+export type CritterPlace = 'roam' | 'fire' | 'rug' | 'tree' | 'desk' | 'coffee';
 
 /** An animal. Deliberately unrelated to AgentState: critters never take tasks. */
 export interface CritterState {
@@ -52,7 +54,9 @@ export interface CritterState {
   species: CritterSpecies;
   model: CritterModel;
   action: CritterAction;
-  /** Where it is walking to, 0..1 across its yard. */
+  /** Which part of the room it is heading for. */
+  place: CritterPlace;
+  /** Where it is walking to, 0..1 across its yard, or a nudge within its place. */
   goal: { x: number; y: number };
 }
 

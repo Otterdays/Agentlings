@@ -1,10 +1,13 @@
 import { crewIn, desksIn } from '../core/rooms';
 import type { OfficeStore } from '../core/store';
 import type { RoomId } from '../core/types';
+import type { VideoSettings } from '../core/video';
 import { Actor } from './actor';
 import { drawAgentSprite } from './agentSprite';
+import { CatBody } from './critters/cat-v2/CatBody';
 import { CritterBody } from './critters/CritterBody';
-import { glow, seen, setSeen, shadow, type C } from './draw';
+import { glow, seen, setSeen, shadow, still, type C } from './draw';
+import { Painter } from './gpu/painter';
 import { buildWalkGrid, CUB, cubicleAt, LAYOUTS, seatOf, yardOf, type Layout } from './layout';
 import { drawCritterBubble, drawNameTag, drawStatus, drawWorkParticles } from './overlay';
 import { drawArmchair, drawBoard, drawCat, drawChair, drawCoffeeBar, drawCubicle, drawDecorGlow, drawLongTable, drawStool, drawTable, drawTreeLive, drawTreeSprite, drawWallBulbs, drawWallDecorStatic, hangLights, trainCars, type Lights } from './props';
@@ -16,17 +19,28 @@ const ease = (from: number, to: number, dt: number, rate = 7) => from + (to - fr
 const clamp = (v: number, hi: number) => Math.max(0, Math.min(hi, v));
 /** The light map is blurry by nature, so a quarter of the resolution is plenty. */
 const LIGHT_RES = 0.25;
+/** Frames a second while resting behind another window. */
+const RESTING = 10;
+/** Wide decor is kept in pieces this long, so it fits the sprite sheet and off-screen pieces are skipped. */
+const DECOR_STEP = 400;
 
 /** CSS pixels covered by floating controls. The room is framed in what is left. */
 export interface Insets { right: number; top: number; bottom: number }
 
 export class Scene {
-  private ctx: C;
+  /** What the room is drawn on: the GPU painter, or a 2D canvas. Both take the same calls. */
+  private ctx!: C;
+  private gpu: Painter | null = null;
+  private engine = '';
+  /** What the cached layers were made for, so they are only remade when that changes. */
+  private framed = '';
+  private drawn = 0;
   private room!: RoomId;
   private L!: Layout;
   private lights!: Lights;
   private actors: Actor[] = [];
   private critters: CritterBody[] = [];
+  private cats: CatBody[] = [];
   private power = new Map<string, number>();
   private xmas: number;
   private bg = layer();
@@ -51,8 +65,8 @@ export class Scene {
   /** Told after every re-frame whether zooming would change anything. */
   onFrame: (f: { close: boolean; canZoom: boolean; canPan: boolean }) => void = () => {};
 
-  constructor(private canvas: HTMLCanvasElement, private store: OfficeStore, private insets: () => Insets) {
-    this.ctx = canvas.getContext('2d', { alpha: false })!;
+  constructor(private canvas: HTMLCanvasElement, private store: OfficeStore, private insets: () => Insets, private video: VideoSettings) {
+    this.useEngine();
     const s = store.get();
     s.cubicles.forEach((c) => this.power.set(c.id, c.enabled ? 1 : 0));
     this.xmas = s.decor.christmas ? 1 : 0;
@@ -62,7 +76,34 @@ export class Scene {
       if (n.room !== this.room) { this.enter(n.room); this.refit(); }
       if (n.selectedId !== selected) this.follow = selected = n.selectedId;
     });
-    new ResizeObserver(() => this.refit()).observe(canvas.parentElement!);
+    new ResizeObserver(() => this.refit()).observe(this.canvas.parentElement!);
+    video.subscribe(() => { this.useEngine(); this.refit(); });
+    // Words drawn before the font arrived were drawn in the wrong one.
+    document.fonts?.addEventListener('loadingdone', () => this.gpu?.drop());
+    addEventListener('keydown', (e) => {
+      const el = e.target as HTMLElement;
+      if (el.matches?.('textarea, input')) return;
+      if (e.key === 'ArrowLeft') this.nudge(-260);
+      if (e.key === 'ArrowRight') this.nudge(260);
+    });
+  }
+
+  /** Pick who paints. A canvas can only ever have one kind of painter, so switching swaps it. */
+  private useEngine() {
+    const { engine } = this.video.get();
+    if (engine === this.engine) return;
+    const fresh = () => { const cv = this.canvas.cloneNode() as HTMLCanvasElement; this.canvas.replaceWith(cv); this.canvas = cv; };
+    if (this.engine) fresh();
+    this.engine = engine; this.framed = '';
+    this.gpu = engine === 'fast' ? Painter.on(this.canvas) : null;
+    if (this.gpu) {
+      this.ctx = this.gpu as unknown as C;
+      this.gpu.onReset = () => { this.framed = ''; this.refit(); };
+    } else {
+      // No graphics card, or the classic engine was asked for.
+      if (engine === 'fast') fresh();
+      this.ctx = this.canvas.getContext('2d', { alpha: false })!;
+    }
     this.bindPointer();
   }
 
@@ -78,7 +119,8 @@ export class Scene {
       const desk = desks.find((c) => c.id === a.deskId && c.enabled);
       return new Actor(a, desk && a.status !== 'walking' ? seatOf(this.L, desk) : standing[i % standing.length], this.L);
     });
-    this.critters = s.critters.map((k) => new CritterBody(k, yardOf(this.L)));
+    this.critters = s.critters.filter((k) => k.species === 'reindeer').map((k) => new CritterBody(k, yardOf(this.L)));
+    this.cats = s.critters.filter((k) => k.species === 'cat').map((k) => new CatBody(k, this.L, desks.filter((d) => d.enabled)));
     this.hover = null;
     const el = this.canvas.parentElement!;
     // Small rooms open whole. Wide rooms, and any room on a phone, open close up.
@@ -96,49 +138,67 @@ export class Scene {
       if (drag && this.maxPan && (drag.moved || Math.abs(e.clientX - drag.x) > 5)) {
         drag.moved = true; this.follow = null; this.hover = null;
         this.panTo = this.pan = clamp(drag.pan - (e.clientX - drag.x) * this.dpr, this.maxPan);
-      } else this.hover = this.hit(e);
+      } else this.hover = this.hit(e) ?? this.hitCat(e)?.critter.id ?? null;
       canvas.style.cursor = drag?.moved ? 'grabbing' : this.hover ? 'pointer' : this.maxPan ? 'grab' : 'default';
     });
-    canvas.addEventListener('pointerup', (e) => { if (drag && !drag.moved) this.store.select(this.hit(e)); drag = null; });
+    canvas.addEventListener('pointerup', (e) => { if (drag && !drag.moved) {
+      const agent = this.hit(e), cat = agent ? null : this.hitCat(e);
+      if (cat) this.store.pet(cat.critter.id); else this.store.select(agent);
+    } drag = null; });
     canvas.addEventListener('pointercancel', () => (drag = null));
     canvas.addEventListener('pointerleave', () => (this.hover = null));
     canvas.addEventListener('wheel', (e) => {
       if (!this.maxPan) return;
       e.preventDefault(); this.nudge((e.deltaX || e.deltaY) * (e.deltaMode ? 30 : 1));
     }, { passive: false });
-    addEventListener('keydown', (e) => {
-      const el = e.target as HTMLElement;
-      if (el.matches?.('textarea, input')) return;
-      if (e.key === 'ArrowLeft') this.nudge(-260);
-      if (e.key === 'ArrowRight') this.nudge(260);
-    });
   }
 
   private nudge(px: number) { this.follow = null; this.panTo = clamp(this.panTo + px * this.dpr, this.maxPan); }
-  private get dpr() { return Math.min(2, devicePixelRatio || 1); }
+  private get dpr() { return Math.min(2, devicePixelRatio || 1) * this.video.get().sharpness; }
 
   start() {
     const tick = (now: number) => {
-      const dt = Math.min(0.05, (now - this.last) / 1000 || 0);
+      this.raf = requestAnimationFrame(tick);
+      const { fps, rest } = this.video.get(), cap = rest && !document.hasFocus() ? RESTING : fps;
+      // Half a screen refresh of slack, so a cap lands on the nearest refresh.
+      if (cap && now - this.last < 1000 / cap - 8) return;
+      const dt = Math.min(cap ? 0.15 : 0.05, (now - this.last) / 1000 || 0);
       this.last = now;
       this.update(dt);
       this.render(now / 1000);
-      this.raf = requestAnimationFrame(tick);
     };
     this.raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(this.raf);
   }
 
-  private hit(e: PointerEvent): string | null {
+  /** Where the pointer is, in room units. */
+  private point(e: PointerEvent) {
     const r = this.canvas.getBoundingClientRect(), k = this.canvas.width / r.width;
-    const x = ((e.clientX - r.left) * k - this.ox + this.pan) / this.scale, y = ((e.clientY - r.top) * k - this.oy) / this.scale;
+    return { x: ((e.clientX - r.left) * k - this.ox + this.pan) / this.scale, y: ((e.clientY - r.top) * k - this.oy) / this.scale };
+  }
+
+  private hitCat(e: PointerEvent) {
+    const { x, y } = this.point(e);
+    return this.cats.find((cat) => cat.hit(x, y));
+  }
+
+  private hit(e: PointerEvent): string | null {
+    const { x, y } = this.point(e);
     const hits = this.actors.filter((a) => Math.abs(x - a.x) < 28 && y > a.y - 112 && y < a.y + 12);
     return hits.sort((a, b) => b.y - a.y)[0]?.agent.id ?? null;
   }
 
+  /** Frames drawn so far, for the frame rate readout. */
+  get frames() { return this.drawn; }
+  /** Is the graphics card doing the drawing? */
+  get fast() { return !!this.gpu; }
+
   /** Re-frame the room and redraw every cached layer. Call when the controls change size. */
   refit() {
     const el = this.canvas.parentElement!, { dpr, L } = this, V = L.view, inset = this.insets();
+    const framed = [this.room, this.close, el.clientWidth, el.clientHeight, dpr, inset.right, inset.top, inset.bottom].join();
+    if (framed === this.framed) return;
+    this.framed = framed;
     const w = Math.max(1, Math.round(el.clientWidth * dpr)), h = Math.max(1, Math.round(el.clientHeight * dpr));
     const freeW = Math.max(1, w - inset.right * dpr), freeH = Math.max(1, h - (inset.top + inset.bottom) * dpr);
     const whole = Math.min(freeW / V.w, freeH / V.h), tall = freeH / V.h, canZoom = tall > whole * 1.08;
@@ -153,15 +213,22 @@ export class Scene {
     this.pan = this.panTo = at * this.maxPan;
 
     const full = { x: -this.ox / this.scale, y: -this.oy / this.scale, w: (w + this.maxPan) / this.scale, h: h / this.scale };
-    drawStaticRoom(this.prep(this.bg, 1, w + this.maxPan), L, full);
-    drawWallDecorStatic(this.prep(this.decor, 1, w + this.maxPan), L, this.lights);
-    drawAmbient(this.prep(this.ambient, LIGHT_RES, w + this.maxPan), L, full);
-    this.prep(this.light, LIGHT_RES, w);
-    const k = this.scale * L.tree.scale;
-    this.tree.width = Math.ceil(170 * k); this.tree.height = Math.ceil(210 * k);
-    const tc = this.tree.getContext('2d')!;
-    tc.scale(k, k); tc.translate(85, 180); tc.lineJoin = 'round';
-    drawTreeSprite(tc);
+    if (this.gpu) this.gpu.resize(w + this.maxPan, LIGHT_RES, (cv, x) => {
+      const c = cv.getContext('2d')!;
+      c.setTransform(this.scale, 0, 0, this.scale, this.ox - x, this.oy); c.lineJoin = 'round';
+      drawStaticRoom(c, L, full);
+    }, (cv) => drawAmbient(this.prep(cv, LIGHT_RES, w + this.maxPan), L, full));
+    else {
+      drawStaticRoom(this.prep(this.bg, 1, w + this.maxPan), L, full);
+      drawWallDecorStatic(this.prep(this.decor, 1, w + this.maxPan), L, this.lights);
+      drawAmbient(this.prep(this.ambient, LIGHT_RES, w + this.maxPan), L, full);
+      this.prep(this.light, LIGHT_RES, w);
+      const k = this.scale * L.tree.scale;
+      this.tree.width = Math.ceil(170 * k); this.tree.height = Math.ceil(210 * k);
+      const tc = this.tree.getContext('2d')!;
+      tc.scale(k, k); tc.translate(85, 180); tc.lineJoin = 'round';
+      drawTreeSprite(tc);
+    }
     this.onFrame({ close: this.close, canZoom, canPan: this.maxPan > 0 });
     this.render(performance.now() / 1000); // Resizing clears the canvas, so avoid a blank frame.
   }
@@ -186,24 +253,38 @@ export class Scene {
       const k = s.critters.find((g) => g.id === b.critter.id);
       if (k) b.update(dt, k);
     }
+    for (const b of this.cats) {
+      const k = s.critters.find((g) => g.id === b.critter.id);
+      if (k) b.update(dt, k);
+    }
     const target = this.actors.find((a) => a.agent.id === this.follow);
     if (target) this.panTo = clamp(target.x * this.scale + this.ox - this.freeW / 2, this.maxPan);
     this.pan = this.calm.matches ? this.panTo : ease(this.pan, this.panTo, dt, 5);
   }
 
   private render(t: number) {
-    const c = this.ctx, s = this.store.get(), { scale, oy, L, lights } = this, pan = Math.round(this.pan), ox = this.ox - pan;
+    this.drawn++;
+    // A second try is only needed on the rare frame where the sprite sheet has to grow.
+    for (let i = 0; i < 4; i++) { this.paint(t); if (!this.gpu || this.gpu.finish()) return; }
+  }
+
+  private paint(t: number) {
+    const c = this.ctx, { gpu } = this, s = this.store.get(), { scale, oy, L, lights } = this, pan = Math.round(this.pan), ox = this.ox - pan;
     const vis = { x: -ox / scale, y: -oy / scale, w: this.canvas.width / scale, h: this.canvas.height / scale };
     const cubicles = desksIn(s);
     setSeen(vis.x, vis.x + vis.w);
-    c.setTransform(1, 0, 0, 1, 0, 0);
-    c.drawImage(this.bg, -pan, 0);
+    if (gpu) {
+      gpu.begin(pan, scale);
+      const k = scale * LIGHT_RES;
+      gpu.lights(pan, LIGHT_RES, () => { c.setTransform(k, 0, 0, k, ox * LIGHT_RES, oy * LIGHT_RES); this.drawLights(c, t); });
+    } else { c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(this.bg, -pan, 0); }
     c.setTransform(scale, 0, 0, scale, ox, oy);
     c.lineJoin = 'round';
     drawWindowSnow(c, L, t); windowGlass(c, L); drawFire(c, L, t);
     if (this.xmas > 0.01) {
       c.globalAlpha = this.xmas;
-      c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(this.decor, -pan, 0); c.setTransform(scale, 0, 0, scale, ox, oy);
+      if (gpu) this.decorStills(c);
+      else { c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(this.decor, -pan, 0); c.setTransform(scale, 0, 0, scale, ox, oy); }
       drawWallBulbs(c, lights, t);
       c.globalAlpha = 1;
     }
@@ -223,8 +304,10 @@ export class Scene {
     if (cat) items.push({ y: cat.y, draw: () => drawCat(c, cat, t) });
     if (this.xmas > 0.01 && seen(tree.x, 160)) {
       items.push({ y: tree.y, draw: () => {
-        c.save(); c.translate(tree.x, tree.y); c.scale(this.xmas * tree.scale, this.xmas * tree.scale);
-        c.drawImage(this.tree, -85, -180, 170, 210);
+        c.save(); c.translate(tree.x, tree.y); c.scale(tree.scale, tree.scale);
+        const grow = this.xmas > 0.999 ? 1 : this.xmas;
+        if (gpu) { still(c, 'tree', -85, -180, 170, 210, drawTreeSprite, grow); c.scale(grow, grow); }
+        else { c.scale(this.xmas, this.xmas); c.drawImage(this.tree, -85, -180, 170, 210); }
         drawTreeLive(c, t); c.restore();
       } });
       if (tree.train) items.push(...trainCars(c, tree, t, this.xmas));
@@ -243,14 +326,19 @@ export class Scene {
     });
     for (const a of this.actors) if (seen(a.x, 60)) items.push({ y: a.y, draw: () => this.drawActor(a, t) });
     for (const b of this.critters) items.push({ y: b.y, draw: () => b.draw(c, t, this.xmas > 0.5, scale) });
+    for (const b of this.cats) items.push({ y: b.y, draw: () => b.draw(c, t, this.xmas > 0.5, scale) });
     items.sort((a, b) => a.y - b.y).forEach((i) => i.draw());
     c.globalAlpha = 1;
 
-    this.renderLight(t, pan);
-    c.setTransform(1, 0, 0, 1, 0, 0);
-    c.globalCompositeOperation = 'multiply';
-    c.drawImage(this.light, 0, 0, this.canvas.width, this.canvas.height);
-    c.setTransform(scale, 0, 0, scale, ox, oy);
+    // The GPU painter lights things as it draws them. From here on, nothing is lit.
+    if (gpu) gpu.lit = false;
+    else {
+      this.renderLight(t, pan);
+      c.setTransform(1, 0, 0, 1, 0, 0);
+      c.globalCompositeOperation = 'multiply';
+      c.drawImage(this.light, 0, 0, this.canvas.width, this.canvas.height);
+      c.setTransform(scale, 0, 0, scale, ox, oy);
+    }
     c.globalCompositeOperation = 'lighter';
     if (this.xmas > 0.01) { c.globalAlpha = this.xmas; drawDecorGlow(c, L, lights, t); c.globalAlpha = 1; }
     glow(c, L.fire.x, 168, 110 + Math.sin(t * 8) * 5, '255,130,50', 0.42);
@@ -260,10 +348,11 @@ export class Scene {
       glow(c, p.x + CUB.w / 2, p.y + 10, 62, '110,220,210', 0.2 * k);
     }
     c.globalCompositeOperation = 'source-over';
-    drawOutdoorSnow(c, L, t, vis);
+    drawOutdoorSnow(c, L, t, vis, this.video.get().snow === 'light' ? 0.35 : 1);
 
     for (const b of this.critters) drawCritterBubble(c, b.critter.name, b.x, b.top);
-    if (cat) drawCritterBubble(c, 'Cat', cat.x, cat.y - 26);
+    if (cat) drawCritterBubble(c, 'Cat v1', cat.x, cat.y - 26);
+    for (const b of this.cats) { drawCritterBubble(c, b.critter.name, b.x, b.top); b.drawSigns(c, t); }
     for (const a of this.actors) if (a.agent.status === 'working' && a.arrived) drawWorkParticles(c, a, t);
     for (const a of [...this.actors].sort((p, q) => p.y - q.y)) {
       drawStatus(c, a, t);
@@ -289,23 +378,44 @@ export class Scene {
     c.restore();
   }
 
+  /** Wall decor. Most of the wall is bare, so only the parts with something on them are kept. */
+  private decorStills(c: C) {
+    const { L, lights } = this, draw = (c: C) => drawWallDecorStatic(c, L, lights), { tree } = L;
+    const piece = (x: number, y: number, w: number, h: number) => { if (seen(x + w / 2, w / 2)) still(c, `decor ${x} ${y}`, x, y, w, h, draw); };
+    for (let x = L.l - 10; x < L.r + 10; x += DECOR_STEP) {
+      piece(x, 36, DECOR_STEP, 44); // String lights and garlands.
+      piece(x, 710, DECOR_STEP, 20); // Lights over the front wall.
+    }
+    for (const w of L.windows) piece(w.x - 4, 134, w.w + 8, 20);
+    for (const x of L.wreaths) piece(x - 26, 80, 52, 54);
+    piece(L.fire.x - 94, 80, 188, 54);
+    if (tree.train) piece(tree.x - 136, tree.y - 56, 272, 112);
+  }
+
   private renderLight(t: number, pan: number) {
-    const { L, scale } = this, c = this.light.getContext('2d')!, k = scale * LIGHT_RES;
+    const { scale } = this, c = this.light.getContext('2d')!, k = scale * LIGHT_RES;
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.drawImage(this.ambient, -pan * LIGHT_RES, 0);
     c.setTransform(k, 0, 0, k, (this.ox - pan) * LIGHT_RES, this.oy * LIGHT_RES);
     c.globalCompositeOperation = 'lighter';
+    this.drawLights(c, t);
+    c.globalCompositeOperation = 'source-over';
+  }
+
+  /** Every soft light in the room. */
+  private drawLights(c: C, t: number) {
+    const { L } = this;
     glow(c, L.fire.x, 215, 390 + Math.sin(t * 7) * 9 + Math.sin(t * 13) * 5, '255,170,90', 0.62);
     glow(c, (L.board.x + L.coffee.x) / 2, 590, 290, '255,190,120', 0.35);
     if (L.longTable) glow(c, L.longTable.x, L.longTable.y - 20, 270, '255,195,120', 0.45);
     glow(c, L.door, 660, 220, '255,190,120', 0.25);
     for (const cub of desksIn(this.store.get())) { const p = cubicleAt(L, cub); glow(c, p.x + CUB.w / 2, p.y + 45, 175, '255,200,125', 0.58 * this.power.get(cub.id)!); }
+    for (const b of this.cats) glow(c, b.x, b.y - 22, 60, '255,205,140', 0.28);
     // Keep critters in their true colours out in the blue snow light.
     for (const b of this.critters) glow(c, b.x, b.y - 40, 105, '255,205,140', 0.6);
     if (this.xmas > 0.01) {
       glow(c, L.tree.x, L.tree.y - 70, 210 * L.tree.scale, '255,205,120', 0.5 * this.xmas);
       for (let x = 130; x < L.r; x += 130) glow(c, x, 70, 130, '255,200,130', 0.3 * this.xmas);
     }
-    c.globalCompositeOperation = 'source-over';
   }
 }

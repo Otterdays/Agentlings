@@ -21,8 +21,9 @@ export const seed = (): OfficeState => ({
       look: { skin: '#7a4a32', hair: '#241815', shirt: '#e3d5bd', accent: '#4d8a58', hat: 'santa', hatColour: '#3f8a5a' } },
   ],
   critters: [
-    { id: 'reindeer-1', name: 'Deer v1', species: 'reindeer', model: 'v1', action: 'look', goal: { x: 0.3, y: 0.4 } },
-    { id: 'reindeer-2', name: 'Deer v2', species: 'reindeer', model: 'v2', action: 'look', goal: { x: 0.62, y: 0.8 } },
+    { id: 'reindeer-1', name: 'Deer v1', species: 'reindeer', place: 'roam', model: 'v1', action: 'look', goal: { x: 0.3, y: 0.4 } },
+    { id: 'reindeer-2', name: 'Deer v2', species: 'reindeer', place: 'roam', model: 'v2', action: 'look', goal: { x: 0.62, y: 0.8 } },
+    { id: 'cat-1', name: 'Cat v2', species: 'cat', model: 'v2', place: 'rug', action: 'sit', goal: { x: 0.3, y: 0.4 } },
   ],
   cubicles: Array.from({ length: 12 }, (_, i) => ({
     id: `d${i + 1}`, label: `Desk ${i + 1}`, // Desks 7 to 12 form a second block to the east.

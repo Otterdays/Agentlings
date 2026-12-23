@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 400" width="1200" height="400" role="img" aria-label="A snug log cabin in the snow with a warm lit window, pine trees and falling snow">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#dbe7f7"/>
+      <stop offset="1" stop-color="#f5f9fe"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#f2c14e" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#f2c14e" stop-opacity="0"/>
+    </radialGradient>
+    <g id="pine">
+      <rect x="-6" y="-20" width="12" height="20" fill="#7a4a2e"/>
+      <polygon points="0,-150 -34,-100 -20,-100 -46,-58 -28,-58 -58,-18 58,-18 28,-58 46,-58 20,-100 34,-100" fill="#3f8a5a" stroke="#2b1a14" stroke-width="2.5" stroke-linejoin="round"/>
+      <polygon points="0,-150 -14,-128 14,-128" fill="#f5f9fe"/>
+    </g>
+  </defs>
+
+  <rect width="1200" height="400" fill="url(#sky)"/>
+
+  <!-- Hills and snow -->
+  <path d="M0 250 C160 200 320 214 470 246 C640 282 780 196 960 228 C1070 248 1140 236 1200 226 L1200 400 L0 400 Z" fill="#c4d6ee"/>
+  <path d="M0 318 C240 290 420 312 600 326 C800 340 980 300 1200 308 L1200 400 L0 400 Z" fill="#eef4fc"/>
+
+  <!-- Pines behind the cabin -->
+  <use href="#pine" x="92" y="326" transform="scale(1.3)"/>
+  <use href="#pine" x="206" y="338" transform="scale(0.95)"/>
+  <use href="#pine" x="1002" y="330" transform="scale(1.25)"/>
+  <use href="#pine" x="1116" y="322" transform="scale(1.05)"/>
+
+  <!-- Chimney and smoke -->
+  <rect x="668" y="128" width="26" height="60" fill="#7a4a2e" stroke="#2b1a14" stroke-width="3"/>
+  <circle cx="681" cy="112" r="10" fill="#ffffff" fill-opacity="0.85"/>
+  <circle cx="692" cy="92" r="14" fill="#ffffff" fill-opacity="0.6"/>
+
+  <!-- Cabin body with logs -->
+  <rect x="470" y="190" width="260" height="140" fill="#b07549" stroke="#2b1a14" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M470 215 H730 M470 240 H730 M470 265 H730 M470 290 H730 M470 315 H730" stroke="#8a5632" stroke-width="2" stroke-opacity="0.7"/>
+
+  <!-- Warm light from the windows -->
+  <circle cx="531" cy="262" r="92" fill="url(#glow)"/>
+  <circle cx="669" cy="262" r="92" fill="url(#glow)"/>
+
+  <!-- Windows and door -->
+  <rect x="500" y="236" width="62" height="52" fill="#f2c14e" stroke="#2b1a14" stroke-width="3"/>
+  <path d="M531 236 V288 M500 262 H562" stroke="#2b1a14" stroke-width="3"/>
+  <rect x="638" y="236" width="62" height="52" fill="#f2c14e" stroke="#2b1a14" stroke-width="3"/>
+  <path d="M669 236 V288 M638 262 H700" stroke="#2b1a14" stroke-width="3"/>
+  <rect x="576" y="262" width="48" height="68" fill="#6b3f26" stroke="#2b1a14" stroke-width="3"/>
+  <circle cx="616" cy="298" r="3.5" fill="#f2c14e"/>
+
+  <!-- Roof with a snow cap -->
+  <polygon points="440,200 600,96 760,200" fill="#6b3f26" stroke="#2b1a14" stroke-width="3" stroke-linejoin="round"/>
+  <polygon points="440,200 600,96 760,200 730,200 600,122 470,200" fill="#f5e2c3" stroke="#2b1a14" stroke-width="2" stroke-linejoin="round"/>
+
+  <!-- Snow bank at the foot of the cabin -->
+  <path d="M0 352 C300 332 900 336 1200 350 L1200 400 L0 400 Z" fill="#f5f9fe"/>
+
+  <!-- Falling snow -->
+  <g fill="#ffffff" fill-opacity="0.9">
+    <circle cx="90" cy="60" r="2.5"/><circle cx="160" cy="130" r="1.8"/><circle cx="248" cy="48" r="3"/>
+    <circle cx="330" cy="150" r="2"/><circle cx="402" cy="70" r="2.6"/><circle cx="520" cy="40" r="1.8"/>
+    <circle cx="790" cy="54" r="2.4"/><circle cx="868" cy="140" r="1.8"/><circle cx="940" cy="64" r="3"/>
+    <circle cx="1040" cy="160" r="2"/><circle cx="1110" cy="46" r="2.6"/><circle cx="1160" cy="130" r="1.8"/>
+    <circle cx="300" cy="206" r="1.6"/><circle cx="900" cy="190" r="1.8"/><circle cx="60" cy="210" r="2"/>
+  </g>
+</svg>

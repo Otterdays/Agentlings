@@ -1,4 +1,4 @@
-import { box, glow, INK, oval, path, rng, shadow, TAU, type C } from './draw';
+import { box, dot, glow, INK, oval, path, rng, seen, shadow, still, TAU, type C } from './draw';
 import { FLOOR_BOTTOM, FLOOR_TOP, WALL_TOP, type Layout, type Rect } from './layout';
 
 const LOGS = ['#b5743f', '#a96a38', '#bb7b45', '#a56535', '#b27140'];
@@ -112,15 +112,16 @@ function windowFrame(c: C, w: { x: number; y: number; w: number; h: number }) {
 
 /** Drawn over the falling snow so the glass reads as in front of it. */
 export function windowGlass(c: C, L: Layout) {
-  for (const w of L.windows) {
-    c.fillStyle = 'rgba(255,255,255,.2)';
-    c.beginPath(); c.moveTo(w.x + 10, w.y + w.h); c.lineTo(w.x + 44, w.y); c.lineTo(w.x + 60, w.y); c.lineTo(w.x + 26, w.y + w.h); c.fill();
-    c.strokeStyle = INK; c.lineWidth = 2; c.strokeRect(w.x, w.y, w.w, w.h);
-    box(c, w.x + w.w / 2 - 3, w.y, 6, w.h, 0, '#8d5832', 1.5);
-    box(c, w.x, w.y + w.h / 2 - 3, w.w, 6, 0, '#8d5832', 1.5);
-    path(c, `M${w.x} ${w.y + w.h}V${w.y + w.h - 9}Q${w.x + 18} ${w.y + w.h - 14} ${w.x + 34} ${w.y + w.h - 5}T${w.x + 70} ${w.y + w.h - 6}T${w.x + w.w} ${w.y + w.h - 10}V${w.y + w.h}Z`, '#fff', 0);
-    box(c, w.x - 12, w.y + w.h + 4, w.w + 24, 9, 3, '#9a6238');
-  }
+  for (const w of L.windows) if (seen(w.x + w.w / 2, 80)) still(c, `glass ${w.x}`, w.x - 16, w.y - 4, w.w + 32, w.h + 22, (c) => glass(c, w));
+}
+function glass(c: C, w: Rect) {
+  c.fillStyle = 'rgba(255,255,255,.2)';
+  c.beginPath(); c.moveTo(w.x + 10, w.y + w.h); c.lineTo(w.x + 44, w.y); c.lineTo(w.x + 60, w.y); c.lineTo(w.x + 26, w.y + w.h); c.fill();
+  c.strokeStyle = INK; c.lineWidth = 2; c.strokeRect(w.x, w.y, w.w, w.h);
+  box(c, w.x + w.w / 2 - 3, w.y, 6, w.h, 0, '#8d5832', 1.5);
+  box(c, w.x, w.y + w.h / 2 - 3, w.w, 6, 0, '#8d5832', 1.5);
+  path(c, `M${w.x} ${w.y + w.h}V${w.y + w.h - 9}Q${w.x + 18} ${w.y + w.h - 14} ${w.x + 34} ${w.y + w.h - 5}T${w.x + 70} ${w.y + w.h - 6}T${w.x + w.w} ${w.y + w.h - 10}V${w.y + w.h}Z`, '#fff', 0);
+  box(c, w.x - 12, w.y + w.h + 4, w.w + 24, 9, 3, '#9a6238');
 }
 
 function fireplace(c: C, L: Layout) {
@@ -219,22 +220,23 @@ const flakes = Array.from({ length: 170 }, (_, i) => {
 export function drawWindowSnow(c: C, L: Layout, t: number) {
   c.fillStyle = '#fff';
   L.windows.forEach((w, i0) => {
+    if (!seen(w.x + w.w / 2, 60)) return;
     const k = i0 % 7;
     c.save(); c.beginPath(); c.rect(w.x, w.y, w.w, w.h); c.clip();
     for (let i = k * 24; i < k * 24 + 24; i++) {
       const f = flakes[i], y = ((f.y + t * 0.16 * f.v) % 1) * w.h, x = f.x * w.w + Math.sin(t + f.p) * 5;
-      c.beginPath(); c.arc(w.x + x, w.y + y, f.s * 0.62, 0, TAU); c.fill();
+      dot(c, w.x + x, w.y + y, f.s * 0.62);
     }
     c.restore();
   });
 }
 
-export function drawOutdoorSnow(c: C, L: Layout, t: number, vis: Rect) {
+export function drawOutdoorSnow(c: C, L: Layout, t: number, vis: Rect, amount = 1) {
   c.save(); c.beginPath(); c.rect(vis.x, vis.y, vis.w, vis.h); c.rect(38, 22, L.r + 4, 734); c.clip('evenodd');
   c.fillStyle = 'rgba(255,255,255,.95)';
-  for (const f of flakes) {
+  for (const f of amount < 1 ? flakes.slice(0, flakes.length * amount) : flakes) {
     const y = ((f.y + t * 0.045 * f.v) % 1) * vis.h, u = f.x + Math.sin(t * 0.5 + f.p) * 0.008 + t * 0.006 - vis.x / vis.w, x = (u - Math.floor(u)) * vis.w;
-    c.beginPath(); c.arc(vis.x + x, vis.y + y, f.s, 0, TAU); c.fill();
+    dot(c, vis.x + x, vis.y + y, f.s);
   }
   c.restore();
 }

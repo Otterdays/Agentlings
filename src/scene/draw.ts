@@ -1,4 +1,8 @@
+import { Painter } from './gpu/painter';
+
+/** What art is drawn on: a 2D canvas, or the GPU painter standing in for one. */
 export type C = CanvasRenderingContext2D;
+export const gpu = (c: C) => ((c as unknown) instanceof Painter ? (c as unknown as Painter) : null);
 export const INK = '#2b1a14';
 export const TAU = Math.PI * 2;
 
@@ -26,7 +30,17 @@ export function oval(c: C, x: number, y: number, rx: number, ry: number, fill: s
   if (line) { c.lineWidth = line; c.strokeStyle = INK; c.stroke(); }
 }
 
+/** A plain round dot in the current fill colour. Snow and sparkle use hundreds. */
+export function dot(c: C, x: number, y: number, r: number) {
+  const g = gpu(c);
+  if (g) { g.dot(x, y, r); return; }
+  c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill();
+}
+
+/** A fixed shape. Each one is remembered, so never build `d` from something that moves. */
 export function path(c: C, d: string, fill: string | null, line = 2.5, stroke = INK) {
+  const g = gpu(c);
+  if (g) { g.svg(d, fill, line, stroke); return; }
   const p = cachedPath(d);
   if (fill) { c.fillStyle = fill; c.fill(p); }
   if (line) { c.lineWidth = line; c.strokeStyle = stroke; c.stroke(p); }
@@ -49,6 +63,8 @@ const glows = new Map<string, HTMLCanvasElement>();
 /** Soft round light. Cached per colour, so hundreds are cheap. */
 export function glow(c: C, x: number, y: number, r: number, rgb: string, a: number) {
   if (a <= 0 || !seen(x, r)) return;
+  const fast = gpu(c);
+  if (fast) { fast.glow(x, y, r, rgb, a); return; }
   let g = glows.get(rgb);
   if (!g) {
     g = document.createElement('canvas');
@@ -67,4 +83,16 @@ export function glow(c: C, x: number, y: number, r: number, rgb: string, a: numb
   c.globalAlpha = Math.max(0, Math.min(1, old * a));
   c.drawImage(g, x - r, y - r, r * 2, r * 2);
   c.globalAlpha = old;
+}
+
+/**
+ * Draw something that does not change. The GPU painter keeps the picture under `key`
+ * and reuses it, so put everything that alters the look in the key. The box must hold
+ * all of it. A plain canvas just draws it. `grow` scales it about 0,0.
+ */
+export function still(c: C, key: string, x: number, y: number, w: number, h: number, draw: (c: C) => void, grow = 1) {
+  const g = gpu(c);
+  if (g) { g.sprite(key, x, y, w, h, draw, grow); return; }
+  if (grow === 1) { draw(c); return; }
+  c.save(); c.scale(grow, grow); draw(c); c.restore();
 }

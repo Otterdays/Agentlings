@@ -1,26 +1,17 @@
+import { SHAPES } from '../solid';
+
 /**
  * The solid reindeer, one function per part. Each returns vec4(distance, colour)
  * for a point, and `blend` melts neighbours together the way hide does. Edit or
  * remove any part on its own. Joints come from skeleton.ts.
  */
 export const PARTS = /* glsl */ `
+${SHAPES}
 uniform float uHeight, uTail, uEar, uBlink, uXmas;
 uniform vec3 uHip[4], uKnee[4], uFoot[4], uNeck, uSkull, uForward, uCrown;
 
 const vec3 COAT = vec3(.69, .46, .285), DEEP = vec3(.50, .31, .19), CREAM = vec3(.96, .885, .765);
-const vec3 HOOF = vec3(.25, .17, .15), BONE = vec3(.90, .77, .56), INK = vec3(.168, .10, .078);
-
-// ---- Shapes ----
-float ball(vec3 p, vec3 c, vec3 r) { p -= c; float k = length(p / r); return k * (k - 1.) / max(length(p / (r * r)), 1e-4); }
-float bone(vec3 p, vec3 a, vec3 b, float r1, float r2) {
-  vec3 ba = b - a, pa = p - a; float l2 = dot(ba, ba), rr = r1 - r2, a2 = l2 - rr * rr, il2 = 1. / l2;
-  float y = dot(pa, ba), z = y - l2; vec3 q = pa * l2 - ba * y; float x2 = dot(q, q), y2 = y * y * l2, z2 = z * z * l2, k = sign(rr) * rr * rr * x2;
-  if (sign(z) * a2 * z2 > k) return sqrt(x2 + z2) * il2 - r2;
-  if (sign(y) * a2 * y2 < k) return sqrt(x2 + y2) * il2 - r1;
-  return (sqrt(x2 * a2 * il2) + y * rr) * il2 - r1;
-}
-vec4 blend(vec4 a, vec4 b, float k) { float h = clamp(.5 + .5 * (b.x - a.x) / k, 0., 1.); return vec4(mix(b.x, a.x, h) - k * h * (1. - h), mix(b.yzw, a.yzw, h)); }
-vec4 join(vec4 a, vec4 b) { return a.x < b.x ? a : b; }
+const vec3 HOOF = vec3(.25, .17, .15), BONE = vec3(.90, .77, .56);
 
 // ---- Body ----
 float barrel(vec3 p) {
@@ -105,20 +96,30 @@ vec4 collar(vec3 p) {
 
 // ---- Assembly ----
 vec4 deer(vec3 p) {
-  vec4 d = blend(body(p), neck(p), 7.);
-  d = blend(d, ruff(p), 3.);
-  d = blend(d, tail(p), 2.);
+  // Each part sits in a ball. near skips the ones too far off to touch what is drawn here.
+  vec4 d = body(p);
+  if (near(p, (uNeck + uSkull) * .5, 22.5, d.x + 7.)) { d = blend(d, neck(p), 7.); d = blend(d, ruff(p), 3.); }
+  if (near(p, vec3(-26., uHeight + 9., 0.), 10., d.x + 2.)) d = blend(d, tail(p), 2.);
   // Above the hips no leg can be nearest, so skip all four.
-  if (p.y < uHeight + 7.) for (int i = 0; i < 4; i++) { d = blend(d, leg(p, uHip[i], uKnee[i], uFoot[i], i > 1), 3.2); d = join(d, hoof(p, uFoot[i])); }
+  if (p.y < uHeight + 7.) for (int i = 0; i < 4; i++) {
+    vec3 hip = uHip[i], knee = uKnee[i], foot = uFoot[i], mid = (hip + foot) * .5;
+    if (!near(p, mid, max(distance(hip, mid), distance(knee, mid)) + 8.4, d.x + 3.2)) continue;
+    d = blend(d, leg(p, hip, knee, foot, i > 1), 3.2); d = join(d, hoof(p, foot));
+  }
   vec3 r = p - uSkull, side = cross(uForward, uCrown);
   float far = length(r - uCrown * 14.) - 33.;
   if (far < 3.) {
     vec3 q = vec3(dot(r, uForward), dot(r, uCrown), abs(dot(r, side)));
     d = blend(d, skull(q), 4.);
     d = blend(d, ear(q), 1.2);
-    d = join(d, eye(q)); d = join(d, nose(q)); d = join(d, antler(q));
+    if (near(q, vec3(6.2, 2.4, 6.1), 4., d.x)) d = join(d, eye(q));
+    if (near(q, vec3(17.6, -.6, 0.), 4., d.x)) d = join(d, nose(q));
+    if (near(q, vec3(-4., 20., 8.), 20., d.x)) d = join(d, antler(q));
   } else d.x = min(d.x, far);
-  if (uXmas > .5) { d = join(d, blanket(p)); d = join(d, collar(p)); }
+  if (uXmas > .5) {
+    if (max(abs(p.x + 4.) - 9.5, uHeight - 3. - p.y) < d.x) d = join(d, blanket(p));
+    if (near(p, uNeck + normalize(uSkull - uNeck) * 9.5, 18., d.x)) d = join(d, collar(p));
+  }
   return d;
 }
 `;

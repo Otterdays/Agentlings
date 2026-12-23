@@ -80,6 +80,7 @@ Ryan approved Deer v2 as the model style for this project. Every new character, 
 - All art is drawn in code. No image files in the app, no outside image links. The website gallery's pictures are the one exception: they are rendered from the code by `npm run gallery`.
 - Keep the style in mind at real size: check it in the room, not only enlarged.
 - Aim for 60 frames a second. Measure with a real GPU. Deer v2 re-renders 30 times a second to save work; do the same for new solid models.
+- Speed never costs looks. Anything that gives up looks for speed is a choice in the Video panel, and starts at its best. [PERFORMANCE.md](PERFORMANCE.md) holds the budget and how to keep new art fast. `npm run perf` checks it.
 - If WebGL is missing, show something simpler, never a hole.
 - Respect the reduced motion setting.
 
@@ -87,8 +88,9 @@ Ryan approved Deer v2 as the model style for this project. Every new character, 
 
 - A wall of square boxes, five across by default, filling the full width.
 - Every picture is centred in its box.
+- Every picture has its name at the top left: plain text, turning into a liquid glass panel on hover.
 - Crew hang on warm wood, animals on snow, rooms fill their box.
-- Finished designs go on the wall: add them to the export script and run `npm run gallery`.
+- Finished designs go on the wall. `PICTURES.md` says how pictures are taken and what makes a good one.
 
 ## Where things stand
 
@@ -96,8 +98,11 @@ Ryan approved Deer v2 as the model style for this project. Every new character, 
 | --- | --- |
 | Deer v2 | The standard |
 | Deer v1 | Old method, kept to compare. Do not copy it |
-| Agents, cat, furniture, rooms | Older flat drawing. Still in use. Move them to the standard only when Ryan asks |
+| Cat v2 | Built to the standard, waiting on Ryan's verdict. Sheet: `/sheet.html?design=cat-v2` |
+| Cat v1 | The old flat cat, still in the Lodge to compare |
+| Agents, furniture, rooms | Older flat drawing. Still in use. Move them to the standard only when Ryan asks |
 | Toolbar and crew panel | Approved glass direction |
+| Video panel | Same glass, new, waiting on Ryan's verdict |
 
 ## Check before you call it done
 
@@ -106,6 +111,6 @@ Ryan approved Deer v2 as the model style for this project. Every new character, 
 3. Watch it move in the room, including the moments between poses.
 4. Look with Christmas on and off, in the Cabin and the Lodge, zoomed in and out.
 5. Is every part still separate?
-6. Is the frame rate holding?
+6. Does `npm run perf` pass?
 
 If any answer is no, it is not done.

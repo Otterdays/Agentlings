@@ -6,7 +6,7 @@ import { drawAgentSprite } from '../scene/agentSprite';
 import { holly, lightString, snowCap } from './trim';
 
 type Props = Record<string, string | ((e: Event) => void)>;
-function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Props = {}, ...kids: (Node | string)[]): HTMLElementTagNameMap[K] {
+export function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Props = {}, ...kids: (Node | string)[]): HTMLElementTagNameMap[K] {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(props)) typeof v === 'string' ? el.setAttribute(k, v) : el.addEventListener(k, v);
   el.append(...kids);
@@ -24,7 +24,7 @@ function portrait(a: AgentState) {
 }
 
 /** Let the glass catch the light where the pointer is. */
-function shine(el: HTMLElement) {
+export function shine(el: HTMLElement) {
   el.addEventListener('pointermove', (e) => {
     const r = el.getBoundingClientRect();
     el.style.setProperty('--mx', `${e.clientX - r.left}px`); el.style.setProperty('--my', `${e.clientY - r.top}px`);
@@ -61,7 +61,7 @@ export function mountToolbar(root: HTMLElement, store: OfficeStore, brain: Brain
   return (f: { close: boolean; canZoom: boolean }) => { close = f.close; zoom.hidden = !f.canZoom; zoom.textContent = close ? 'See whole room' : 'Zoom in'; };
 }
 
-export function mountPanel(root: HTMLElement, store: OfficeStore, onResize: () => void) {
+export function mountPanel(root: HTMLElement, store: OfficeStore, onResize: () => void, ...tools: HTMLElement[]) {
   const rows = store.get().agents.map((a) => {
     const line = h('span', { class: 'line' }), badge = h('span', { class: 'badge' });
     const btn = h('button', { class: 'agent', click: () => store.select(store.get().selectedId === a.id ? null : a.id) },
@@ -92,7 +92,7 @@ export function mountPanel(root: HTMLElement, store: OfficeStore, onResize: () =
   const name = h('h1', {}, 'Agentlings');
   name.insertAdjacentHTML('beforeend', holly);
   root.insertAdjacentHTML('beforeend', snowCap(336) + lightString(312, 3));
-  root.append(h('header', {}, name, fold), body);
+  root.append(h('header', {}, name, h('div', { class: 'tools' }, ...tools, fold)), body);
   shine(root);
 
   let shown: string | null = null;

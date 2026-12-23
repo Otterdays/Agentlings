@@ -10,6 +10,8 @@ export class OfficeStore {
   private patchListeners = new Set<PatchListener>();
   private commandListeners = new Set<(c: AgentCommand) => void>();
 
+  private petListeners = new Set<(critterId: string) => void>();
+
   constructor(private state: OfficeState) {}
 
   get = () => this.state;
@@ -35,8 +37,18 @@ export class OfficeStore {
     this.patchListeners.forEach((fn) => fn(id, patch, source));
   }
 
+  /** The user petted an animal. The critter brain listens. */
+  onPet(fn: (critterId: string) => void) {
+    this.petListeners.add(fn);
+    return () => void this.petListeners.delete(fn);
+  }
+
+  pet(id: string) {
+    this.petListeners.forEach((fn) => fn(id));
+  }
+
   /** Only the critter brain calls this. Agent listeners are not told. */
-  patchCritter(id: string, patch: Partial<Pick<CritterState, 'action' | 'goal'>>) {
+  patchCritter(id: string, patch: Partial<Pick<CritterState, 'action' | 'goal' | 'place'>>) {
     this.set({ critters: this.state.critters.map((c) => (c.id === id ? { ...c, ...patch } : c)) });
   }
 

@@ -3,6 +3,7 @@
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
+import { SHOTS } from './shots.mjs';
 
 const OUT = new URL('../website/', import.meta.url);
 const server = await createServer({ server: { port: 5198 }, logLevel: 'error' });
@@ -60,22 +61,27 @@ try {
   rooms.push(await shoot('The Cabin at Christmas'));
   await christmas(false);
   rooms.push(await shoot('The Cabin'));
-  // At this size one room unit is one pixel, so details can be framed by their place in the room.
   await open('lodge', 2560, 900);
-  const at = (x, y, size) => ({ x: x - size / 2 - 6, y: y - size / 2 - 6, width: size, height: size });
   rooms.push(await shoot('The Lodge at Christmas'));
   rooms.push(await shoot('The great hall', { x: 720, y: 0, width: 1110, height: 900 }));
   await christmas(false);
   rooms.push(await shoot('The Lodge'));
-  // Details are staged: no deer passing through, and everyone at their desk.
-  await open('lodge', 2560, 900, true);
-  const details = [
-    await shoot('Tree and toy train', at(930, 290, 330)),
-    await shoot('Fireplace and cat', at(1290, 190, 300)),
-    await shoot('Armchairs by the fire', at(1274, 400, 400)),
-    await shoot('Long table', at(1590, 607, 300)),
-    await shoot('A desk at work', at(1930, 260, 250)),
-  ];
+  // Close-ups are staged: no deer passing through, and everyone at their desk.
+  // At these window sizes one room unit is one pixel, so a shot is framed by its place in the room.
+  const WINDOW = { cabin: [1292, 900], lodge: [2560, 900] };
+  const taken = new Map();
+  for (const room of Object.keys(WINDOW)) for (const xmas of [true, false]) {
+    const shots = SHOTS.filter((s) => s.room === room && (s.christmas ?? true) === xmas);
+    if (!shots.length) continue;
+    await open(room, ...WINDOW[room], true);
+    await christmas(xmas);
+    for (const s of shots) {
+      const clip = { x: s.x - s.size / 2 - 6, y: s.y - s.size / 2 - 6, width: s.size, height: s.size };
+      if (clip.x < 0 || clip.y < 0 || clip.x + s.size > WINDOW[room][0] || clip.y + s.size > WINDOW[room][1]) throw new Error(`"${s.label}" reaches past the edge of the picture. Move it or make it smaller.`);
+      taken.set(s, await shoot(s.label, clip));
+    }
+  }
+  const details = SHOTS.map((s) => taken.get(s) ?? (() => { throw new Error(`"${s.label}" names an unknown room: ${s.room}`); })());
   await save({ id: 'rooms', title: 'Rooms', wall: 'full' }, [...rooms, ...details]);
 
   // ---- Characters: each drawn alone, then centred on what was drawn ----
@@ -84,7 +90,7 @@ try {
   await page.evaluate(() => document.fonts.load('900 24px "Nunito Variable"'));
   const draw = (what, xmas) => page.evaluate(async ([what, xmas]) => {
     const list = what === 'crew' ? (await import('/src/sheet/crew.ts')).CREW : (await import('/src/sheet/sheets.ts')).SHEETS.find((s) => s.id === what).positions;
-    const units = what === 'crew' ? 148 : 138, SIZE = 560, k = SIZE / units;
+    const units = what === 'crew' ? 176 : 138, SIZE = 560, k = SIZE / units;
     return list.map(({ label, draw }) => {
       const big = document.createElement('canvas'); big.width = big.height = SIZE * 2;
       const c = big.getContext('2d', { willReadFrequently: true });
@@ -102,12 +108,14 @@ try {
   }, [what, xmas]);
 
   await save({ id: 'crew', title: 'The crew', wall: 'wood' }, await draw('crew', true));
-  await save({ id: 'deer-v2-christmas', title: 'Deer v2 at Christmas', wall: 'snow' }, await draw('deer-v2', true));
-  await save({ id: 'deer-v2', title: 'Deer v2', wall: 'snow' }, await draw('deer-v2', false));
+  // Every design on the pose sheet goes up by itself, with and without Christmas.
   // Deer v1 is a flat side view. It cannot turn or look round, so those positions would only repeat the same picture.
-  const canDo = (p) => !/front|back|looks/i.test(p.label);
-  await save({ id: 'deer-v1-christmas', title: 'Deer v1 at Christmas', wall: 'snow' }, (await draw('deer-v1', true)).filter(canDo));
-  await save({ id: 'deer-v1', title: 'Deer v1', wall: 'snow' }, (await draw('deer-v1', false)).filter(canDo));
+  const canDo = (id) => (p) => id !== 'deer-v1' || !/front|back|looks/i.test(p.label);
+  const sheets = await page.evaluate(async () => (await import('/src/sheet/sheets.ts')).SHEETS.map(({ id, name, wall }) => ({ id, name, wall: wall ?? 'snow' })));
+  for (const { id, name, wall } of sheets) {
+    await save({ id: `${id}-christmas`, title: `${name} at Christmas`, wall }, (await draw(id, true)).filter(canDo(id)));
+    await save({ id, title: name, wall }, (await draw(id, false)).filter(canDo(id)));
+  }
 
   await writeFile(new URL('images.js', OUT), `// Written by npm run gallery. Do not edit by hand.\nwindow.GALLERY = ${JSON.stringify(groups, null, 1)};\n`);
 } finally {

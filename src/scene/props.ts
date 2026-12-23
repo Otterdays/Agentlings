@@ -1,17 +1,26 @@
-import { box, glow, seen, INK, oval, path, rng, shadow, TAU, type C } from './draw';
+import { box, dot, glow, seen, INK, oval, path, rng, shadow, still, TAU, type C } from './draw';
 import { CUB, type Layout, type Pt } from './layout';
 
 const SCREEN = { x: CUB.w / 2 - 29, y: -8, w: 58, h: 34 };
 
 /** Desk, partitions, monitor. `power` 0..1 fades the desk between vacant and live. */
 export function drawCubicle(c: C, p: Pt, power: number, working: boolean, accent: string, xmas: number, t: number, seed: number) {
+  const on = power > 0.5, festive = xmas > 0.5;
+  still(c, `desk ${seed} ${on} ${festive}`, p.x - 4, p.y - 34, CUB.w + 16, CUB.sideBottom + 46, (c) => drawDesk(c, p, on, accent, festive, seed));
+  if (power > 0.02) drawScreen(c, p, power, working, t, seed);
+  if (xmas > 0.02) { c.save(); c.globalAlpha = xmas; still(c, `cane ${seed}`, p.x + CUB.w - 46, p.y + 12, 24, 22, (c) => drawCane(c, p)); c.restore(); }
+  if (on) steam(c, p.x + CUB.w - 38, p.y + 31, t + seed);
+}
+
+/** Everything on a desk that stays put. */
+function drawDesk(c: C, p: Pt, on: boolean, accent: string, festive: boolean, seed: number) {
   const { w, deskTop, deskFront, deskBottom, sideBottom } = CUB;
   c.save(); c.translate(p.x, p.y);
   c.fillStyle = 'rgba(40,18,10,.22)'; c.beginPath(); c.roundRect(6, 10, w + 4, sideBottom - 2, 6); c.fill();
-  c.fillStyle = power > 0.5 ? 'rgba(120,64,40,.28)' : 'rgba(60,40,40,.3)'; c.fillRect(8, deskBottom, w - 16, sideBottom - deskBottom - 2);
+  c.fillStyle = on ? 'rgba(120,64,40,.28)' : 'rgba(60,40,40,.3)'; c.fillRect(8, deskBottom, w - 16, sideBottom - deskBottom - 2);
   // Back partition: upholstered panel in a wooden frame.
   box(c, 0, -30, w, 56, 4, '#9a6238');
-  box(c, 7, -22, w - 14, 46, 3, power > 0.5 ? accent : '#80736e', 2);
+  box(c, 7, -22, w - 14, 46, 3, on ? accent : '#80736e', 2);
   c.fillStyle = 'rgba(255,255,255,.14)'; c.fillRect(9, -20, w - 18, 5);
   // Pinned notes.
   const r = rng(seed * 31 + 7);
@@ -36,25 +45,6 @@ export function drawCubicle(c: C, p: Pt, power: number, working: boolean, accent
   shadow(c, cx, 38, 24, 5); box(c, cx - 5, 24, 10, 12, 1, '#5b4d52', 2); box(c, cx - 15, 33, 30, 5, 2, '#6b5c61', 2);
   box(c, s.x - 5, s.y - 5, s.w + 10, s.h + 10, 5, '#4c4047');
   box(c, s.x, s.y, s.w, s.h, 2, '#241d26', 1.5);
-  if (power > 0.02) {
-    c.save(); c.globalAlpha = power; c.beginPath(); c.rect(s.x + 1, s.y + 1, s.w - 2, s.h - 2); c.clip();
-    c.fillStyle = working ? '#1f4a4d' : '#2f5f68'; c.fillRect(s.x, s.y, s.w, s.h);
-    if (working) {
-      const off = (t * 9) % 6, first = Math.floor((t * 9) / 6);
-      for (let i = 0; i < 7; i++) {
-        const lr = rng((first + i) * 131 + seed); lr();
-        c.fillStyle = ['#8ff0c0', '#ffd77a', '#9ad4ff', '#e8fff6'][Math.floor(lr() * 4)];
-        c.fillRect(s.x + 5 + Math.floor(lr() * 3) * 5, s.y + i * 6 - off + 2, 10 + lr() * 28, 2.6);
-      }
-      c.fillStyle = `rgba(200,255,240,${0.05 + 0.06 * Math.max(0, Math.sin(t * 23 + seed))})`; c.fillRect(s.x, s.y, s.w, s.h);
-    } else {
-      // Screensaver: one drifting snowflake.
-      const px = cx + Math.sin(t * 0.7 + seed) * 18, py = s.y + 17 + Math.sin(t * 1.1 + seed) * 8;
-      c.strokeStyle = '#d9f4ff'; c.lineWidth = 1.8;
-      for (let i = 0; i < 3; i++) { const a = t * 0.5 + (i * Math.PI) / 3; c.beginPath(); c.moveTo(px - Math.cos(a) * 6, py - Math.sin(a) * 6); c.lineTo(px + Math.cos(a) * 6, py + Math.sin(a) * 6); c.stroke(); }
-    }
-    c.restore();
-  }
   // Keyboard.
   box(c, cx - 22, 45, 44, 12, 3, '#efe3cf', 2);
   c.fillStyle = '#b6a48f'; for (let i = 0; i < 8; i++) { c.fillRect(cx - 18 + i * 4.7, 48, 3, 2.5); c.fillRect(cx - 18 + i * 4.7, 52, 3, 2.5); }
@@ -62,22 +52,46 @@ export function drawCubicle(c: C, p: Pt, power: number, working: boolean, accent
   shadow(c, 32, 44, 12, 4); oval(c, 31, 42, 9, 4, '#7c5b3a', 2);
   c.strokeStyle = INK; c.lineWidth = 5; c.beginPath(); c.moveTo(31, 41); c.lineTo(31, 22); c.stroke();
   c.strokeStyle = '#c99a4c'; c.lineWidth = 2; c.stroke();
-  path(c, 'M22 8H40L46 24H16Z', power > 0.5 ? '#ffd98a' : '#a3938a');
-  // Mug. A candy cane joins it at Christmas.
-  if (xmas > 0.02) {
-    c.save(); c.globalAlpha = xmas; c.lineCap = 'round';
-    for (const [col, lw, dash] of [[INK, 6, []], ['#fff', 3.4, []], ['#d8423c', 3.4, [3, 3]]] as [string, number, number[]][]) {
-      c.strokeStyle = col; c.lineWidth = lw; c.setLineDash(dash); c.lineCap = dash.length ? 'butt' : 'round';
-      c.beginPath(); c.moveTo(w - 40, 40); c.lineTo(w - 40, 23); c.arc(w - 35, 23, 5, Math.PI, 0); c.stroke();
-    }
-    c.restore();
-  }
+  path(c, 'M22 8H40L46 24H16Z', on ? '#ffd98a' : '#a3938a');
+  // Mug.
   c.strokeStyle = INK; c.lineWidth = 2.5; c.beginPath(); c.arc(w - 29, 42, 5, -1.3, 1.3); c.stroke();
-  box(c, w - 46, 34, 16, 16, 3, xmas > 0.5 ? '#c8403a' : '#f3ead8', 2.2);
-  if (xmas > 0.5) { c.fillStyle = '#fff'; c.fillRect(w - 44, 40, 12, 3); }
-  if (power > 0.5) steam(c, w - 38, 31, t + seed);
+  box(c, w - 46, 34, 16, 16, 3, festive ? '#c8403a' : '#f3ead8', 2.2);
+  if (festive) { c.fillStyle = '#fff'; c.fillRect(w - 44, 40, 12, 3); }
   // Power light on the desk edge.
-  oval(c, w - 24, 70, 3, 3, power > 0.5 ? '#8cf08a' : '#6a4a3c', 1.5);
+  oval(c, w - 24, 70, 3, 3, on ? '#8cf08a' : '#6a4a3c', 1.5);
+  c.restore();
+}
+
+/** What the monitor shows: scrolling code at work, a drifting snowflake when idle. */
+function drawScreen(c: C, p: Pt, power: number, working: boolean, t: number, seed: number) {
+  const s = SCREEN, cx = CUB.w / 2;
+  c.save(); c.translate(p.x, p.y); c.globalAlpha = power; c.beginPath(); c.rect(s.x + 1, s.y + 1, s.w - 2, s.h - 2); c.clip();
+  c.fillStyle = working ? '#1f4a4d' : '#2f5f68'; c.fillRect(s.x, s.y, s.w, s.h);
+  if (working) {
+    const off = (t * 9) % 6, first = Math.floor((t * 9) / 6);
+    for (let i = 0; i < 7; i++) {
+      const lr = rng((first + i) * 131 + seed); lr();
+      c.fillStyle = ['#8ff0c0', '#ffd77a', '#9ad4ff', '#e8fff6'][Math.floor(lr() * 4)];
+      c.fillRect(s.x + 5 + Math.floor(lr() * 3) * 5, s.y + i * 6 - off + 2, 10 + lr() * 28, 2.6);
+    }
+    c.fillStyle = `rgba(200,255,240,${0.05 + 0.06 * Math.max(0, Math.sin(t * 23 + seed))})`; c.fillRect(s.x, s.y, s.w, s.h);
+  } else {
+    // Screensaver: one drifting snowflake.
+    const px = cx + Math.sin(t * 0.7 + seed) * 18, py = s.y + 17 + Math.sin(t * 1.1 + seed) * 8;
+    c.strokeStyle = '#d9f4ff'; c.lineWidth = 1.8;
+    for (let i = 0; i < 3; i++) { const a = t * 0.5 + (i * Math.PI) / 3; c.beginPath(); c.moveTo(px - Math.cos(a) * 6, py - Math.sin(a) * 6); c.lineTo(px + Math.cos(a) * 6, py + Math.sin(a) * 6); c.stroke(); }
+  }
+  c.restore();
+}
+
+/** A candy cane standing in the mug, so it stops at the rim. */
+function drawCane(c: C, p: Pt) {
+  const { w } = CUB;
+  c.save(); c.translate(p.x, p.y); c.beginPath(); c.rect(w - 46, 12, 24, 21); c.clip();
+  for (const [col, lw, dash] of [[INK, 6, []], ['#fff', 3.4, []], ['#d8423c', 3.4, [3, 3]]] as [string, number, number[]][]) {
+    c.strokeStyle = col; c.lineWidth = lw; c.setLineDash(dash); c.lineCap = dash.length ? 'butt' : 'round';
+    c.beginPath(); c.moveTo(w - 40, 40); c.lineTo(w - 40, 23); c.arc(w - 35, 23, 5, Math.PI, 0); c.stroke();
+  }
   c.restore();
 }
 
@@ -93,6 +107,9 @@ export function steam(c: C, x: number, y: number, t: number) {
 
 /** Swivel chair. `front` draws only the backrest, over a sitter facing away. */
 export function drawChair(c: C, x: number, y: number, colour: string, part: 'base' | 'front' | 'behind') {
+  still(c, `chair ${x} ${y} ${colour} ${part}`, x - 26, y - 45, 52, 60, (c) => chair(c, x, y, colour, part));
+}
+function chair(c: C, x: number, y: number, colour: string, part: 'base' | 'front' | 'behind') {
   if (part === 'base') {
     shadow(c, x, y + 3, 24, 9);
     for (const dx of [-13, 0, 13]) oval(c, x + dx, y + 4, 3.5, 3, '#3d3136', 1.5);
@@ -104,24 +121,30 @@ export function drawChair(c: C, x: number, y: number, colour: string, part: 'bas
   }
 }
 
-export function drawArmchair(c: C, p: Pt) {
-  const { x, y } = p;
+export const drawArmchair = (c: C, p: Pt) => still(c, `armchair ${p.x}`, p.x - 44, p.y - 58, 88, 78, (c) => armchair(c, p));
+function armchair(c: C, { x, y }: Pt) {
   shadow(c, x, y + 6, 42, 12);
   box(c, x - 32, y - 54, 64, 50, 15, '#4f7f6c'); c.fillStyle = 'rgba(255,255,255,.16)'; c.beginPath(); c.roundRect(x - 23, y - 49, 46, 7, 4); c.fill();
   box(c, x - 26, y - 20, 52, 24, 7, '#659a84');
   for (const s of [-1, 1]) box(c, x + s * 31 - 9, y - 30, 18, 36, 8, '#4f7f6c');
 }
 
-export function drawTable(c: C, { x, y }: Pt, t: number, xmas: number) {
+export function drawTable(c: C, p: Pt, t: number, xmas: number) {
+  const festive = xmas > 0.5;
+  still(c, `table ${festive}`, p.x - 48, p.y - 26, 96, 48, (c) => table(c, p, festive));
+  steam(c, p.x + 13, p.y - 19, t);
+}
+function table(c: C, { x, y }: Pt, festive: boolean) {
   shadow(c, x, y + 10, 46, 10);
   box(c, x - 34, y - 4, 8, 16, 2, '#7c4a2a'); box(c, x + 26, y - 4, 8, 16, 2, '#7c4a2a');
   oval(c, x, y, 44, 18, '#8a532e'); oval(c, x, y - 5, 44, 18, '#d8a063');
   box(c, x - 26, y - 14, 22, 13, 2, '#5c7ba6', 2); box(c, x - 23, y - 17, 20, 12, 2, '#ead9b5', 2);
-  box(c, x + 8, y - 17, 12, 13, 3, '#f3ead8', 2); steam(c, x + 13, y - 19, t);
-  if (xmas > 0.5) { oval(c, x + 29, y - 5, 9, 4, '#fff', 1.8); oval(c, x + 27, y - 7, 3.5, 3, '#c98645', 1.2); oval(c, x + 32, y - 7, 3.5, 3, '#b87238', 1.2); }
+  box(c, x + 8, y - 17, 12, 13, 3, '#f3ead8', 2);
+  if (festive) { oval(c, x + 29, y - 5, 9, 4, '#fff', 1.8); oval(c, x + 27, y - 7, 3.5, 3, '#c98645', 1.2); oval(c, x + 32, y - 7, 3.5, 3, '#b87238', 1.2); }
 }
 
-export function drawBoard(c: C, { x, y }: Pt) {
+export const drawBoard = (c: C, p: Pt) => still(c, 'board', p.x - 62, p.y - 88, 124, 102, (c) => board(c, p));
+function board(c: C, { x, y }: Pt) {
   shadow(c, x, y + 4, 60, 8);
   for (const s of [-1, 1]) { box(c, x + s * 46 - 3, y - 20, 6, 24, 2, '#7c4a2a', 2); box(c, x + s * 46 - 10, y, 20, 6, 3, '#7c4a2a', 2); }
   box(c, x - 56, y - 84, 112, 68, 4, '#9a6238'); box(c, x - 50, y - 78, 100, 56, 2, '#fdfaf2', 2);
@@ -132,14 +155,19 @@ export function drawBoard(c: C, { x, y }: Pt) {
   box(c, x - 24, y - 22, 48, 6, 2, '#c99a4c', 2); c.fillStyle = '#c8403a'; c.fillRect(x - 14, y - 23, 10, 3); c.fillStyle = '#4a76a8'; c.fillRect(x + 2, y - 23, 10, 3);
 }
 
-export function drawCoffeeBar(c: C, { x, y }: Pt, t: number, xmas: number) {
+export function drawCoffeeBar(c: C, p: Pt, t: number, xmas: number) {
+  const festive = xmas > 0.5;
+  still(c, `coffee ${festive}`, p.x - 84, p.y - 90, 168, 106, (c) => coffeeBar(c, p, festive));
+  steam(c, p.x - 20, p.y - 62, t);
+}
+function coffeeBar(c: C, { x, y }: Pt, festive: boolean) {
   shadow(c, x, y + 4, 82, 10);
   box(c, x - 75, y - 30, 150, 34, 4, '#925a30');
   for (const dx of [-72, -23, 26]) { box(c, x + dx, y - 22, 46, 22, 2, '#a96a38', 2); oval(c, x + dx + 23, y - 12, 2.5, 2.5, '#f2c14e', 1.5); }
   box(c, x - 80, y - 56, 160, 30, 5, '#e2cfac'); c.fillStyle = 'rgba(255,255,255,.4)'; c.fillRect(x - 76, y - 53, 152, 4);
   box(c, x - 40, y - 86, 42, 46, 5, '#b9463e'); box(c, x - 35, y - 66, 32, 20, 2, '#40282a', 2); box(c, x - 26, y - 58, 13, 12, 2, '#fff6e2', 1.8);
-  oval(c, x - 30, y - 76, 3, 3, '#8cf08a', 1.5); oval(c, x - 20, y - 76, 3, 3, '#f2c14e', 1.5); steam(c, x - 20, y - 62, t);
-  for (let i = 0; i < 3; i++) box(c, x + 12 + i * 16, y - 52, 12, 13, 3, xmas > 0.5 && i % 2 ? '#3f7d58' : ['#c8403a', '#e0a03a', '#5c7ba6'][i], 2);
+  oval(c, x - 30, y - 76, 3, 3, '#8cf08a', 1.5); oval(c, x - 20, y - 76, 3, 3, '#f2c14e', 1.5);
+  for (let i = 0; i < 3; i++) box(c, x + 12 + i * 16, y - 52, 12, 13, 3, festive && i % 2 ? '#3f7d58' : ['#c8403a', '#e0a03a', '#5c7ba6'][i], 2);
   box(c, x - 66, y - 62, 16, 22, 4, '#ead9b5', 2); box(c, x - 67, y - 65, 18, 6, 2, '#8a532e', 2);
 }
 
@@ -172,7 +200,7 @@ const twinkle = (k: number, t: number) => 0.45 + 0.55 * Math.sin(t * (1.6 + (k %
 function bulb(c: C, b: Bulb, t: number, r: number) {
   const a = twinkle(b.k, t);
   oval(c, b.x, b.y, r, r * 1.15, `rgb(${BULBS[b.k % 5]})`, 1.2);
-  c.fillStyle = `rgba(255,255,255,${a * 0.75})`; c.beginPath(); c.arc(b.x, b.y, r * 0.6, 0, TAU); c.fill();
+  c.fillStyle = `rgba(255,255,255,${a * 0.75})`; dot(c, b.x, b.y, r * 0.6);
 }
 
 function garland(c: C, x0: number, x1: number, y: number, sag: number) {
@@ -219,7 +247,7 @@ export function drawWallDecorStatic(c: C, L: Layout, lights: Lights) {
 export const drawWallBulbs = (c: C, lights: Lights, t: number) => {
   c.fillStyle = '#fff';
   const base = c.globalAlpha;
-  for (const b of lights.bulbs) if (seen(b.x, 4)) { c.globalAlpha = base * twinkle(b.k, t) * 0.75; c.beginPath(); c.arc(b.x, b.y, 2, 0, TAU); c.fill(); }
+  for (const b of lights.bulbs) if (seen(b.x, 4)) { c.globalAlpha = base * twinkle(b.k, t) * 0.75; dot(c, b.x, b.y, 2); }
   c.globalAlpha = base;
 };
 
@@ -294,22 +322,28 @@ export function trainCars(c: C, tree: Pt, t: number, show: number): { y: number;
   });
 }
 
-export function drawStool(c: C, p: Pt) {
+export const drawStool = (c: C, p: Pt) => still(c, `stool ${p.x}`, p.x - 20, p.y - 14, 40, 26, (c) => stool(c, p));
+function stool(c: C, p: Pt) {
   shadow(c, p.x, p.y + 4, 18, 6);
   box(c, p.x - 14, p.y - 10, 28, 12, 5, '#b9564a', 2.2);
 }
 
-export function drawLongTable(c: C, { x, y }: Pt, t: number, xmas: number) {
+export function drawLongTable(c: C, p: Pt, t: number, xmas: number) {
+  const festive = xmas > 0.5;
+  still(c, `long table ${festive}`, p.x - 152, p.y - 46, 304, 84, (c) => longTable(c, p, festive));
+  for (const dx of [-108, 92]) steam(c, p.x + dx + 5, p.y - 22, t + dx);
+}
+function longTable(c: C, { x, y }: Pt, festive: boolean) {
   shadow(c, x, y + 24, 150, 12);
   for (const s of [-1, 1]) box(c, x + s * 122 - 6, y + 2, 12, 24, 2, '#7c4a2a', 2);
   box(c, x - 140, y - 2, 280, 14, 3, '#925a30'); box(c, x - 140, y - 22, 280, 24, 5, '#d8a063');
   c.fillStyle = 'rgba(255,235,190,.4)'; c.fillRect(x - 135, y - 19, 270, 3);
-  if (xmas > 0.5) {
+  if (festive) {
     box(c, x - 24, y - 22, 48, 34, 2, '#c8403a', 2); c.fillStyle = '#fff6e2'; c.fillRect(x - 19, y - 21, 3, 32); c.fillRect(x + 16, y - 21, 3, 32);
     // Gingerbread house.
     box(c, x - 13, y - 26, 26, 19, 2, '#b87238', 2); path(c, `M${x - 18} ${y - 25}L${x} ${y - 42}L${x + 18} ${y - 25}Z`, '#fffaf0', 2); box(c, x - 4, y - 17, 8, 10, 2, '#7b3f22', 1.5);
   }
-  for (const dx of [-108, 92]) { box(c, x + dx, y - 20, 12, 12, 3, '#f3ead8', 2); steam(c, x + dx + 5, y - 22, t + dx); }
+  for (const dx of [-108, 92]) box(c, x + dx, y - 20, 12, 12, 3, '#f3ead8', 2);
 }
 
 export function drawCat(c: C, { x, y }: Pt, t: number) {

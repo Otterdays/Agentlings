@@ -48,8 +48,8 @@ window.GALLERY = [
     "h": 600
    },
    {
-    "src": "images/rooms/08-armchairs-by-the-fire.webp",
-    "label": "Armchairs by the fire",
+    "src": "images/rooms/08-armchairs-and-rug.webp",
+    "label": "Armchairs and rug",
     "w": 800,
     "h": 800
    },
@@ -64,6 +64,36 @@ window.GALLERY = [
     "label": "A desk at work",
     "w": 500,
     "h": 500
+   },
+   {
+    "src": "images/rooms/11-coffee-bar.webp",
+    "label": "Coffee bar",
+    "w": 460,
+    "h": 460
+   },
+   {
+    "src": "images/rooms/12-planning-board.webp",
+    "label": "Planning board",
+    "w": 400,
+    "h": 400
+   },
+   {
+    "src": "images/rooms/13-front-door.webp",
+    "label": "Front door",
+    "w": 460,
+    "h": 460
+   },
+   {
+    "src": "images/rooms/14-bookshelf.webp",
+    "label": "Bookshelf",
+    "w": 400,
+    "h": 400
+   },
+   {
+    "src": "images/rooms/15-snow-at-the-window.webp",
+    "label": "Snow at the window",
+    "w": 360,
+    "h": 360
    }
   ]
  },
@@ -309,6 +339,680 @@ window.GALLERY = [
    {
     "src": "images/crew/40-olive-error.webp",
     "label": "Olive, error",
+    "w": 560,
+    "h": 560
+   }
+  ]
+ },
+ {
+  "id": "cat-v2-christmas",
+  "title": "Cat v2 at Christmas",
+  "wall": "wood",
+  "items": [
+   {
+    "src": "images/cat-v2-christmas/01-walk-step-1.webp",
+    "label": "Walk, step 1",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2-christmas/02-walk-step-2.webp",
+    "label": "Walk, step 2",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2-christmas/03-walk-step-3.webp",
+    "label": "Walk, step 3",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2-christmas/04-walk-step-4.webp",
+    "label": "Walk, step 4",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2-christmas/05-walk-step-5.webp",
+    "label": "Walk, step 5",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2-christmas/06-zoomies-step-1.webp",
+    "label": "Zoomies, step 1",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2-christmas/07-zoomies-step-2.webp",
+    "label": "Zoomies, step 2",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2-christmas/08-zoomies-step-3.webp",
+    "label": "Zoomies, step 3",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2-christmas/09-zoomies-step-4.webp",
+    "label": "Zoomies, step 4",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2-christmas/10-zoomies-step-5.webp",
+    "label": "Zoomies, step 5",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2-christmas/11-facing-right.webp",
+    "label": "Facing right",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2-christmas/12-front-right.webp",
+    "label": "Front right",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2-christmas/13-front.webp",
+    "label": "Front",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2-christmas/14-front-left.webp",
+    "label": "Front left",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2-christmas/15-facing-left.webp",
+    "label": "Facing left",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2-christmas/16-back-left.webp",
+    "label": "Back left",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2-christmas/17-back.webp",
+    "label": "Back",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2-christmas/18-back-right.webp",
+    "label": "Back right",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2-christmas/19-looks-at-you.webp",
+    "label": "Looks at you",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2-christmas/20-looks-away.webp",
+    "label": "Looks away",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2-christmas/21-starting-to-sit.webp",
+    "label": "Starting to sit",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2-christmas/22-halfway-to-sitting.webp",
+    "label": "Halfway to sitting",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2-christmas/23-sitting.webp",
+    "label": "Sitting",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2-christmas/24-sitting-front.webp",
+    "label": "Sitting, front",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2-christmas/25-sitting-back.webp",
+    "label": "Sitting, back",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2-christmas/26-lifting-a-paw.webp",
+    "label": "Lifting a paw",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2-christmas/27-washing-lick.webp",
+    "label": "Washing, lick",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2-christmas/28-washing-rub.webp",
+    "label": "Washing, rub",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2-christmas/29-washing-front.webp",
+    "label": "Washing, front",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2-christmas/30-washing-left.webp",
+    "label": "Washing, left",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2-christmas/31-tucking-in.webp",
+    "label": "Tucking in",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2-christmas/32-loaf.webp",
+    "label": "Loaf",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2-christmas/33-loaf-front.webp",
+    "label": "Loaf, front",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2-christmas/34-kneading-left-paw.webp",
+    "label": "Kneading, left paw",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2-christmas/35-kneading-right-paw.webp",
+    "label": "Kneading, right paw",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2-christmas/36-dozing-off.webp",
+    "label": "Dozing off",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2-christmas/37-curled-up.webp",
+    "label": "Curled up",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2-christmas/38-curled-up-front.webp",
+    "label": "Curled up, front",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2-christmas/39-curled-up-left.webp",
+    "label": "Curled up, left",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2-christmas/40-curled-up-back.webp",
+    "label": "Curled up, back",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2-christmas/41-reaching-out.webp",
+    "label": "Reaching out",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2-christmas/42-big-stretch.webp",
+    "label": "Big stretch",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2-christmas/43-stretch-front.webp",
+    "label": "Stretch, front",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2-christmas/44-stretch-left.webp",
+    "label": "Stretch, left",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2-christmas/45-stretch-back.webp",
+    "label": "Stretch, back",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2-christmas/46-spots-the-yarn.webp",
+    "label": "Spots the yarn",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2-christmas/47-wiggle.webp",
+    "label": "Wiggle",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2-christmas/48-swat.webp",
+    "label": "Swat",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2-christmas/49-yarn-front.webp",
+    "label": "Yarn, front",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2-christmas/50-yarn-left.webp",
+    "label": "Yarn, left",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2-christmas/51-petted.webp",
+    "label": "Petted",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2-christmas/52-purring-side.webp",
+    "label": "Purring, side",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2-christmas/53-purring-loaf.webp",
+    "label": "Purring, loaf",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2-christmas/54-purring-standing.webp",
+    "label": "Purring, standing",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2-christmas/55-purring-left.webp",
+    "label": "Purring, left",
+    "w": 560,
+    "h": 560
+   }
+  ]
+ },
+ {
+  "id": "cat-v2",
+  "title": "Cat v2",
+  "wall": "wood",
+  "items": [
+   {
+    "src": "images/cat-v2/01-walk-step-1.webp",
+    "label": "Walk, step 1",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2/02-walk-step-2.webp",
+    "label": "Walk, step 2",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2/03-walk-step-3.webp",
+    "label": "Walk, step 3",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2/04-walk-step-4.webp",
+    "label": "Walk, step 4",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2/05-walk-step-5.webp",
+    "label": "Walk, step 5",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2/06-zoomies-step-1.webp",
+    "label": "Zoomies, step 1",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2/07-zoomies-step-2.webp",
+    "label": "Zoomies, step 2",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2/08-zoomies-step-3.webp",
+    "label": "Zoomies, step 3",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2/09-zoomies-step-4.webp",
+    "label": "Zoomies, step 4",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2/10-zoomies-step-5.webp",
+    "label": "Zoomies, step 5",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2/11-facing-right.webp",
+    "label": "Facing right",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2/12-front-right.webp",
+    "label": "Front right",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2/13-front.webp",
+    "label": "Front",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2/14-front-left.webp",
+    "label": "Front left",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2/15-facing-left.webp",
+    "label": "Facing left",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2/16-back-left.webp",
+    "label": "Back left",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2/17-back.webp",
+    "label": "Back",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2/18-back-right.webp",
+    "label": "Back right",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2/19-looks-at-you.webp",
+    "label": "Looks at you",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2/20-looks-away.webp",
+    "label": "Looks away",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2/21-starting-to-sit.webp",
+    "label": "Starting to sit",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2/22-halfway-to-sitting.webp",
+    "label": "Halfway to sitting",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2/23-sitting.webp",
+    "label": "Sitting",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2/24-sitting-front.webp",
+    "label": "Sitting, front",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2/25-sitting-back.webp",
+    "label": "Sitting, back",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2/26-lifting-a-paw.webp",
+    "label": "Lifting a paw",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2/27-washing-lick.webp",
+    "label": "Washing, lick",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2/28-washing-rub.webp",
+    "label": "Washing, rub",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2/29-washing-front.webp",
+    "label": "Washing, front",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2/30-washing-left.webp",
+    "label": "Washing, left",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2/31-tucking-in.webp",
+    "label": "Tucking in",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2/32-loaf.webp",
+    "label": "Loaf",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2/33-loaf-front.webp",
+    "label": "Loaf, front",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2/34-kneading-left-paw.webp",
+    "label": "Kneading, left paw",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2/35-kneading-right-paw.webp",
+    "label": "Kneading, right paw",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2/36-dozing-off.webp",
+    "label": "Dozing off",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2/37-curled-up.webp",
+    "label": "Curled up",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2/38-curled-up-front.webp",
+    "label": "Curled up, front",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2/39-curled-up-left.webp",
+    "label": "Curled up, left",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2/40-curled-up-back.webp",
+    "label": "Curled up, back",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2/41-reaching-out.webp",
+    "label": "Reaching out",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2/42-big-stretch.webp",
+    "label": "Big stretch",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2/43-stretch-front.webp",
+    "label": "Stretch, front",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2/44-stretch-left.webp",
+    "label": "Stretch, left",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2/45-stretch-back.webp",
+    "label": "Stretch, back",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2/46-spots-the-yarn.webp",
+    "label": "Spots the yarn",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2/47-wiggle.webp",
+    "label": "Wiggle",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2/48-swat.webp",
+    "label": "Swat",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2/49-yarn-front.webp",
+    "label": "Yarn, front",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2/50-yarn-left.webp",
+    "label": "Yarn, left",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2/51-petted.webp",
+    "label": "Petted",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2/52-purring-side.webp",
+    "label": "Purring, side",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2/53-purring-loaf.webp",
+    "label": "Purring, loaf",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2/54-purring-standing.webp",
+    "label": "Purring, standing",
+    "w": 560,
+    "h": 560
+   },
+   {
+    "src": "images/cat-v2/55-purring-left.webp",
+    "label": "Purring, left",
     "w": 560,
     "h": 560
    }
