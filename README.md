@@ -10,6 +10,7 @@
 [![Version](https://img.shields.io/badge/version-0.1.0-B07549?style=for-the-badge&labelColor=2B1A14)](package.json)
 [![TypeScript](https://img.shields.io/badge/TypeScript-3F8A5A?style=for-the-badge&labelColor=2B1A14&logo=typescript&logoColor=white)](tsconfig.json)
 [![Vite](https://img.shields.io/badge/Vite-F2C14E?style=for-the-badge&labelColor=2B1A14&logo=vite&logoColor=white)](vite.config.ts)
+[![License](https://img.shields.io/badge/license-All%20rights%20reserved-C8403A?style=for-the-badge&labelColor=2B1A14)](LICENSE)
 [![Stars](https://img.shields.io/github/stars/Otterdays/Agentlings?style=for-the-badge&labelColor=2B1A14&color=C8403A&logo=github&logoColor=white)](https://github.com/Otterdays/Agentlings/stargazers)
 [![Last commit](https://img.shields.io/github/last-commit/Otterdays/Agentlings?style=for-the-badge&labelColor=2B1A14&color=3F8A5A)](https://github.com/Otterdays/Agentlings/commits)
 
@@ -193,6 +194,6 @@ Agentlings/
 
 Read [DESIGN.md](DESIGN.md) and [AGENTS.md](AGENTS.md) before you change anything you can see. Before you finish, run `npm run build` and `npm run perf`. Perf must end with "Within the baseline."
 
-No license has been chosen yet.
+All rights reserved. See [LICENSE](LICENSE). You may look at the code, but you may not use, copy, change or share it without written permission from Ryan.
 
 <p align="center"><a href="#agentlings">Back to top</a></p>
