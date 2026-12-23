@@ -8,7 +8,7 @@ import { createServer } from 'vite';
 const BUDGET = {
   fps: 55,       // frames a second, at least
   js: 3,         // milliseconds of script per frame, median, at most
-  shapes: { cabin: 1200, lodge: 1800 }, // things drawn per frame, at most
+  shapes: { cabin: 1200, lodge: 1800, valley: 1800 }, // things drawn per frame, at most
   lines: 3000,   // line pieces per frame, at most
   sprites: 15,   // new kept pictures in 5 seconds once settled, at most
   paths: 120,    // remembered path() shapes, at most
@@ -32,7 +32,7 @@ const check = (name, value, limit, atLeast = false) => {
 
 try {
   if (loadavg()[0] > cpus().length / 4) console.log('Warning: this machine is busy, so the timings may be unfair.');
-  for (const room of ['cabin', 'lodge']) {
+  for (const room of ['cabin', 'lodge', 'valley']) {
     const page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 1.6 });
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));

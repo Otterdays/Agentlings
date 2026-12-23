@@ -10,9 +10,9 @@ const WORDS: Record<ModelId, { on: string; off: string; kinds: [string, string, 
   birch: { on: 'Trimmed', off: 'Wild', kinds: ['Single', 'Twin', 'Crooked', 'Wide'] },
   cottage: { on: 'Lit', off: 'Dark', kinds: ['Logs', 'Red', 'Green', 'Cream'] },
   tower: { on: 'Lit', off: 'Dark', kinds: ['Logs', 'Red', 'Green', 'Cream'] },
-  lantern: { on: 'Lit', off: 'Dark', kinds: ['Post', 'Post', 'Post', 'Post'] },
+  lantern: { on: 'Lit', off: 'Dark', kinds: ['Post', 'Two lamps', 'Short', 'Signpost'] },
   snowman: { on: 'Built', off: 'Built', kinds: ['Top hat', 'Bobble hat', 'Bucket', 'Earmuffs'] },
-  campfire: { on: 'Burning', off: 'Cold', kinds: ['Open', 'With a pot', 'Turned logs', 'Crossed logs'] },
+  campfire: { on: 'Burning', off: 'Cold', kinds: ['Open', 'With a pot', 'Marshmallows', 'Spare logs'] },
   bench: { on: 'With blanket', off: 'Plain', kinds: ['Split log', 'With a back', 'Red blanket', 'Stump'] },
   well: { on: 'Bucket up', off: 'Bucket down', kinds: ['Wood roof', 'Red roof', 'Green roof', 'Blue roof'] },
   sled: { on: 'Loaded', off: 'Empty', kinds: ['Firewood', 'Sacks', 'Cushion', 'Churns'] },
@@ -26,13 +26,13 @@ const WORDS: Record<ModelId, { on: string; off: string; kinds: [string, string, 
 function positions(id: ModelId): Position[] {
   const m = MODELS[id], w = WORDS[id], fit = 112 / Math.max(m.box[0], m.box[1] + m.box[2]);
   const at = (label: string, look: Partial<PropLook>): Position => ({ label, draw: (c, scale, christmas) => {
-    c.save(); c.translate(0, -Math.min(m.box[2] * fit, 26)); c.scale(fit, fit);
+    c.save(); c.translate(0, -Math.max(0, m.box[2] * fit - 15)); c.scale(fit, fit);
     drawProp(c, id, { ...PLAIN, ...look, christmas }, scale * fit, false); c.restore();
   } });
   const turn = (i: number) => (-i * Math.PI) / 4;
   return [
     ...TURNS.map((t, i) => at(`${w.on}, ${t.toLowerCase()}`, { yaw: turn(i) })),
-    ...TURNS.map((t, i) => at(`${w.off}, ${t.toLowerCase()}`, { yaw: turn(i) + 0.3, on: false, kind: w.on === w.off || w.kinds[0] === w.kinds[1] ? 1 : 0 })),
+    ...TURNS.map((t, i) => at(`${w.off}, ${t.toLowerCase()}`, { yaw: turn(i) + 0.3, on: false, kind: w.on === w.off ? 1 : 0 })),
     ...w.kinds.map((k, i) => at(k, { kind: i, yaw: -0.45 })),
     ...w.kinds.map((k, i) => at(`${k}, dark side`, { kind: i, yaw: 0.75, on: false, snow: 0.6 })),
     at('No snow', { snow: 0, yaw: -0.45 }), at('First dusting', { snow: 0.35, yaw: -0.45 }), at('Half covered', { snow: 0.65, yaw: 0.45 }),

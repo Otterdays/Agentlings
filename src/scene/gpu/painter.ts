@@ -46,6 +46,8 @@ class Shelves {
   }
 }
 
+/** A piece of the still background, placed in screen pixels. */
+export interface Tile { picture: WebGLTexture; x: number; y: number; w: number; h: number }
 interface Sprite { x: number; y: number; w: number; h: number; dx: number; dy: number; k: number }
 interface Job { s: Sprite; draw: (c: C) => void; scale: number; e: number; f: number }
 interface Svg { lines: Float32Array; box: [number, number, number, number] }
@@ -137,7 +139,6 @@ export class Painter {
   private main!: { program: WebGLProgram; at: Record<string, WebGLUniformLocation | null> };
   /** A much simpler program for the still room, which fills the whole screen. */
   private still!: { program: WebGLProgram; at: Record<string, WebGLUniformLocation | null> };
-  private pan = 0;
   private sprites = new Map<string, Sprite>();
   private shelves = new Shelves(ATLAS, 2048);
   private atlasH = 2048;
@@ -236,12 +237,13 @@ export class Painter {
   /**
    * New size or framing: everything cached is for the old one. `paint` draws the
    * still room, shifted left by `x`. It is kept in strips no wider than any card allows.
+   * Without `paint`, the caller keeps its own tiles and hands them to `begin`.
    */
-  resize(width: number, lightRes: number, paint: (cv: HTMLCanvasElement, x: number) => void, paintAmbient: (cv: HTMLCanvasElement) => void) {
+  resize(width: number, lightRes: number, paint: ((cv: HTMLCanvasElement, x: number) => void) | null, paintAmbient: (cv: HTMLCanvasElement) => void) {
     const { gl, canvas } = this, strip = Math.min(4096, gl.getParameter(gl.MAX_TEXTURE_SIZE) as number);
     this.drop(); this.svgs.clear();
     this.tiles.forEach((t) => gl.deleteTexture(t)); this.tiles = [];
-    for (let x = 0; x < width; x += strip) {
+    if (paint) for (let x = 0; x < width; x += strip) {
       const cv = document.createElement('canvas');
       cv.width = Math.min(strip, width - x); cv.height = canvas.height;
       paint(cv, x); this.tiles.push(this.picture(cv));
@@ -263,20 +265,27 @@ export class Painter {
   /** Throw away every sprite, for a new size or a font that just arrived. */
   drop() { this.sprites.clear(); this.jobs.length = 0; this.shelves = new Shelves(ATLAS, this.atlasH); }
 
+  /** Hand a painted canvas to the card, as a tile for `begin`. The canvas is emptied. */
+  keepTile(cv: HTMLCanvasElement) { return this.picture(cv); }
+  dropTile(t: WebGLTexture) { this.gl.deleteTexture(t); }
+  private backs: Tile[] = [];
+
   /** Start a frame. `pan` is how far the room has slid, in whole pixels, and `unit` is the size of one room unit. */
-  begin(pan: number, unit: number) {
+  begin(pan: number, unit: number, tiles?: Tile[]) {
     this.unit = unit;
+    this.backs = tiles ?? this.tiles.map((picture, i) => ({ picture, x: i * this.strip - pan, y: 0, w: Math.min(this.strip, this.backW - i * this.strip), h: this.canvas.height }));
     this.room.n = this.glows.n = this.lineCount = this.depth = 0;
     this.filled = -1; this.lit = true; this.clipKind = 0; this.dash = []; this.globalAlpha = 1; this.globalCompositeOperation = 'source-over';
     this.setTransform(1, 0, 0, 1, 0, 0);
-    this.pan = pan;
     this.to = this.room;
   }
 
-  /** Record lights into the soft light map instead of the room. Draw with `glow` under the room's usual transform. */
-  lights(pan: number, res: number, draw: () => void) {
+  /** Record lights into the soft light map instead of the room. Draw with `glow` under the room's usual transform. The still light goes at x,y, over whatever `under` paints. */
+  lights(x: number, y: number, draw: () => void, under?: () => void) {
     this.to = this.glows; this.lit = false;
-    this.emit(KIND.picture, 0, 0, this.ambientW, this.ambientH, 0, 0, 0, 0, 0xffffffff, -pan * res, 0, 1);
+    under?.();
+    this.setTransform(1, 0, 0, 1, 0, 0);
+    this.emit(KIND.picture, 0, 0, this.ambientW, this.ambientH, 0, 0, 0, 0, 0xffffffff, x, y, 1);
     this.globalCompositeOperation = 'lighter';
     draw();
     this.globalCompositeOperation = 'source-over';
@@ -312,10 +321,9 @@ export class Painter {
     gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, this.lightTex);
     gl.activeTexture(gl.TEXTURE1); gl.disable(gl.BLEND);
     gl.useProgram(this.still.program); gl.uniform2f(this.still.at.uSize, this.canvas.width, this.canvas.height);
-    this.tiles.forEach((t, i) => {
-      const x = i * this.strip - this.pan, w = Math.min(this.strip, this.backW - i * this.strip);
-      if (x >= this.canvas.width || x + w <= 0) return;
-      gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform2f(this.still.at.uAt, x, w);
+    this.backs.forEach(({ picture, x, y, w, h }) => {
+      if (x >= this.canvas.width || x + w <= 0 || y >= this.canvas.height || y + h <= 0) return;
+      gl.bindTexture(gl.TEXTURE_2D, picture); gl.uniform4f(this.still.at.uAt, x, y, w, h);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     });
     // 3. Everything alive.

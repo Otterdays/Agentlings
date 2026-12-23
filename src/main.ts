@@ -3,8 +3,10 @@ import './ui/style.css';
 import type { Brain } from './brains/Brain';
 import { CritterBrain } from './brains/critters/CritterBrain';
 import { DemoBrain } from './brains/demo/DemoBrain';
+import { ROOMS } from './core/rooms';
 import { seed } from './core/seed';
 import { OfficeStore } from './core/store';
+import type { RoomId } from './core/types';
 import { VideoSettings } from './core/video';
 import { Scene } from './scene/Scene';
 import { mountPanel, mountToolbar } from './ui/ui';
@@ -14,10 +16,11 @@ const store = new OfficeStore(seed());
 const video = new VideoSettings();
 // Remember which room was open. Storage can be blocked, so never depend on it.
 try {
-  if (localStorage.getItem('agentlings.room') === 'lodge') store.setRoom('lodge');
+  const kept = localStorage.getItem('agentlings.room');
+  if (kept && kept in ROOMS) store.setRoom(kept as RoomId);
   let room = store.get().room;
   store.subscribe((s) => { if (s.room !== room) localStorage.setItem('agentlings.room', (room = s.room)); });
-} catch { /* Opens in the cabin. */ }
+} catch { /* Opens in the valley. */ }
 
 // Animals have their own brain, independent of whoever runs the agents.
 new CritterBrain().start(store);

@@ -1,4 +1,5 @@
 import type { CubicleSlot, RoomId } from '../core/types';
+import { BRIDGE, FOOTING, MEADOW, PLACES, POND, RIVER, RIVER_HALF, TREES, VIEW } from './world/map';
 
 export const CUB = { w: 180, deskTop: 22, deskFront: 64, deskBottom: 78, sideBottom: 124, seatY: 106 };
 
@@ -28,6 +29,8 @@ export interface Layout {
   /** Left edge of the second desk block. */
   eastDesks: number;
   spots: Spot[];
+  /** Set when there is a world outside to walk in: how much of it a close view shows, where to open, and the deer's meadow. */
+  world?: { closeH: number; home: Pt; yard: Rect };
 }
 
 /** Heights are shared, so every room is exactly as tall as the first. */
@@ -36,7 +39,7 @@ export const FLOOR_TOP = 152;
 export const FLOOR_BOTTOM = 716;
 
 /** The snowy strip below the building where critters roam. */
-export const yardOf = (L: Layout): Rect => ({ x: L.l + 10, y: 822, w: L.r - L.l - 20, h: 42 });
+export const yardOf = (L: Layout): Rect => L.world?.yard ?? { x: L.l + 10, y: 822, w: L.r - L.l - 20, h: 42 };
 
 const windowsAt = (...xs: number[]): Rect[] => xs.map((cx) => ({ x: cx - 52, y: 66, w: 104, h: 62 }));
 
@@ -83,7 +86,26 @@ const LODGE: Layout = {
   ],
 };
 
-export const LAYOUTS: Record<RoomId, Layout> = { cabin: CABIN, lodge: LODGE };
+/** The Lodge, with its door open on a valley. The land itself is in `world/map.ts`. */
+const VALLEY: Layout = {
+  ...LODGE, view: VIEW, world: { closeH: 1180, home: { x: 1274, y: 800 }, yard: MEADOW },
+  spots: [...LODGE.spots,
+    { id: 'fireW', x: 1130, y: 1062, dir: 'right', sit: true },
+    { id: 'fireE', x: 1418, y: 1062, dir: 'left', sit: true },
+    { id: 'fireS', x: 1300, y: 1166, dir: 'up' },
+    { id: 'snowman', x: 950, y: 978, dir: 'right' },
+    { id: 'stall', x: 1640, y: 1034, dir: 'up' },
+    { id: 'sled', x: 1392, y: 918, dir: 'right' },
+    { id: 'meadow', x: 900, y: 1190, dir: 'up' },
+    { id: 'pondE', x: 660, y: 1362, dir: 'down', sit: true },
+    { id: 'pondW', x: 250, y: 1362, dir: 'down', sit: true },
+    { id: 'bridge', x: 2010, y: 1170, dir: 'down' },
+    { id: 'market', x: 2500, y: 1452, dir: 'up' },
+    { id: 'well', x: 2720, y: 1396, dir: 'up' },
+  ],
+};
+
+export const LAYOUTS: Record<RoomId, Layout> = { cabin: CABIN, lodge: LODGE, valley: VALLEY };
 
 export const cubicleAt = (L: Layout, c: Pick<CubicleSlot, 'col' | 'row'>): Pt => ({
   x: (c.col < 3 ? 112 : L.eastDesks) + (c.col % 3) * 208, y: 212 + c.row * 248,
@@ -95,22 +117,28 @@ export const seatOf = (L: Layout, c: CubicleSlot): Spot => {
 
 const CELL = 10;
 let COLS = 128;
-const ROWS = 80;
+let ROWS = 80;
+/** Where the grid starts. Rooms start at 0,0. */
+let GX = 0, GY = 0;
 let blocked = new Uint8Array(COLS * ROWS);
 
 function block(x: number, y: number, w: number, h: number, pad = 9) {
-  for (let j = 0; j < ROWS; j++) for (let i = 0; i < COLS; i++) {
-    const cx = i * CELL + 5, cy = j * CELL + 5;
+  const from = (v: number) => Math.max(0, Math.floor(v / CELL) - 1);
+  for (let j = from(y - pad - GY), J = Math.min(ROWS, from(y + h + pad - GY) + 3); j < J; j++) for (let i = from(x - pad - GX), I = Math.min(COLS, from(x + w + pad - GX) + 3); i < I; i++) {
+    const cx = GX + i * CELL + 5, cy = GY + j * CELL + 5;
     if (cx > x - pad && cx < x + w + pad && cy > y - pad && cy < y + h + pad) blocked[j * COLS + i] = 1;
   }
 }
 
 /** Build the walk grid. Desks stay solid even when powered down. */
 export function buildWalkGrid(L: Layout, cubicles: CubicleSlot[]) {
-  COLS = Math.ceil((L.r + 80) / CELL);
+  const out = L.world && L.view;
+  GX = out ? out.x : 0; GY = out ? -60 : 0;
+  COLS = Math.ceil((out ? out.w : L.r + 80) / CELL); ROWS = out ? Math.ceil((out.y + out.h - GY) / CELL) : 80;
   blocked = new Uint8Array(COLS * ROWS);
   block(0, 0, L.r + 80, 172, 0);
-  block(0, 704, L.r + 80, 100, 0);
+  if (out) { blockLand(); block(0, 704, L.door - 34, 64, 0); block(L.door + 34, 704, L.r + 46 - L.door, 64, 0); }
+  else block(0, 704, L.r + 80, 100, 0);
   block(0, 0, L.l + 12, 800, 0);
   block(L.r - 12, 0, 92, 800, 0);
   for (const c of cubicles) {
@@ -131,8 +159,25 @@ export function buildWalkGrid(L: Layout, cubicles: CubicleSlot[]) {
   for (const x of L.shelves) block(x, 150, 90, 40);
 }
 
-const cell = (p: Pt) => Math.floor(p.y / CELL) * COLS + Math.floor(p.x / CELL);
-const centre = (i: number): Pt => ({ x: (i % COLS) * CELL + 5, y: Math.floor(i / COLS) * CELL + 5 });
+/** Water, trees and everything standing outdoors. The bridge is the only way over the river. */
+function blockLand() {
+  for (let i = 0; i < RIVER.length - 1; i++) {
+    const [ax, ay] = RIVER[i], [bx, by] = RIVER[i + 1], n = Math.ceil(Math.hypot(bx - ax, by - ay) / 20);
+    for (let k = 0; k < n; k++) block(ax + ((bx - ax) * k) / n - RIVER_HALF, ay + ((by - ay) * k) / n - RIVER_HALF * 0.8, RIVER_HALF * 2, RIVER_HALF * 1.6, 0);
+  }
+  for (let j = 0; j < ROWS; j++) for (let i = 0; i < COLS; i++) {
+    const x = GX + i * CELL + 5, y = GY + j * CELL + 5;
+    if (Math.abs(x - BRIDGE.x) < 150 && Math.abs(y - BRIDGE.y) < 70) blocked[j * COLS + i] = Math.abs(y - BRIDGE.y) < 12 ? 0 : 1;
+    if (((x - POND.x) / (POND.rx + 22)) ** 2 + ((y - POND.y) / (POND.ry + 22)) ** 2 < 1) blocked[j * COLS + i] = 1;
+  }
+  for (const p of [...PLACES, ...TREES]) {
+    const f = FOOTING[p.id];
+    if (f) block(p.x - f[0] * p.size, p.y - f[1] * p.size, f[0] * 2 * p.size, (f[1] + f[2]) * p.size, 5);
+  }
+}
+
+const cell = (p: Pt) => Math.floor((p.y - GY) / CELL) * COLS + Math.floor((p.x - GX) / CELL);
+const centre = (i: number): Pt => ({ x: GX + (i % COLS) * CELL + 5, y: GY + Math.floor(i / COLS) * CELL + 5 });
 
 function nearestFree(p: Pt): number {
   const start = cell(p);

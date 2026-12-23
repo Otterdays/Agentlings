@@ -34,7 +34,7 @@ Two reindeer roam the snow outside, and a cat has the run of the house. The agen
 | | |
 | --- | --- |
 | **Solid characters** | Deer v2 and Cat v2 are built from real 3D parts, blended into one hide by a WebGL shader. |
-| **Two rooms** | The **Cabin** for six desks, or the **Lodge** for twelve. Switch in the toolbar. |
+| **Three places** | The **Cabin** for six desks, the **Lodge** for twelve, or the **Valley**: the Lodge with a whole snowy world outside. Switch in the toolbar. |
 | **Measured speed** | `npm run perf` checks frame rate and drawing cost against a written budget. |
 | **Pose sheet** | Every design is shown in 25 positions on `/sheet.html`. |
 | **Swappable brains** | Agents and animals are driven by separate brains. Swap one in one line. |
@@ -94,12 +94,14 @@ Live at **https://otterdays.github.io/Agentlings/**.
 
 ## Rooms
 
-Switch with **Cabin | Lodge** in the toolbar. Your choice is remembered.
+Switch with **Cabin | Lodge | Valley** in the toolbar. Your choice is remembered. A first visit opens in the Valley.
 
 - **Cabin**: the original. 6 desks, 4 agents.
 - **Lodge**: twice as wide, same height. 12 desks, 8 agents, a great hall, a toy train and the old cat (Cat v1). It opens zoomed in: drag, scroll or use the arrow keys to look around, click a crew member to glide to them, or press **See whole room**.
 
-Both rooms have a snowy yard along the bottom, where the reindeer live.
+- **Valley**: the Lodge with its door open on a whole world. A campfire square, market stalls, a river with a bridge, a village with a clock tower, a frozen pond, forest, mountains and northern lights. The crew walk outside when they wander. Drag, scroll or use the arrow keys to look around in every direction. **See whole valley** shows it all, and a click on the land goes there.
+
+The Cabin and Lodge have a snowy yard along the bottom, where the reindeer live. In the Valley they have a meadow.
 
 ## Video settings
 
@@ -152,10 +154,24 @@ Same animal, same brain, two ways of drawing it. The bubble overhead says which 
 
 ### The cat
 
-**Cat v2** (`src/scene/critters/cat-v2`) is a solid model like Deer v2, and both share `critters/solid.ts` for shapes, light and ink. It lives in both rooms. The critter brain names a place (fire, rug, tree, coffee, someone's desk) and something to do: walk, zoomies, sit, wash, loaf, sleep, stretch, knead, or play with its yarn. It walks round the furniture to get there. Click it to pet it.
+**Cat v2** (`src/scene/critters/cat-v2`) is a solid model like Deer v2, and both share `critters/solid.ts` for shapes, light and ink. It lives in every room. The critter brain names a place (fire, rug, tree, coffee, someone's desk) and something to do: walk, zoomies, sit, wash, loaf, sleep, stretch, knead, or play with its yarn. It walks round the furniture to get there. Click it to pet it.
+
+## The Valley
+
+| File in `src/scene/world` | Job |
+| --- | --- |
+| `map.ts` | Where everything is: river, paths, pond, houses, trees. Move or add things here |
+| `models.ts` | The 14 solid models, one function per part |
+| `solidProp.ts` | Renders a model once, with Deer v2's light, tilt and ink, and keeps the picture |
+| `prop.ts` | Draws a model on its shadow, or something simpler without WebGL |
+| `ground.ts` | One shader that paints snow, water, paths, cobbles and sky |
+| `Valley.ts` | Smoke, water, fire, glows, and what is on screen |
+
+The land is painted in 1024 pixel squares as they come into view. The crew can only cross the river at the bridge.
 
 ## Adding things
 
+- **Something in the Valley**: add a `put(...)` line to `PLACES` in `map.ts`. A new kind of thing goes in `models.ts`, gets its words in `src/sheet/valley.ts`, and how much floor it blocks in `FOOTING`. Its sheet of 30 positions follows by itself.
 - **A room**: add a `Layout` in `src/scene/layout.ts` and an entry in `src/core/rooms.ts`.
 - **Another reindeer**: add a line to `critters` in `src/core/seed.ts`. Set `model` to `v1` or `v2`, and `name` to the text for its bubble.
 - **A new animal**: add it to `CritterSpecies` in `src/core/types.ts`, its habits in `CritterBrain.ts`, its model under `src/scene/critters`, drawn from `CritterBody.ts`, and its 25 positions in `src/sheet/sheets.ts`.
@@ -175,7 +191,8 @@ Agentlings/
 │   ├── core/                 # typed state and the store, where everything meets
 │   ├── scene/                # draws the rooms and moves the bodies
 │   │   ├── critters/         # Deer v1, Deer v2, Cat v1 and Cat v2
-│   │   └── gpu/              # the painter that draws the room on the graphics card
+│   │   ├── gpu/              # the painter that draws the room on the graphics card
+│   │   └── world/            # the Valley: its map, its land and its solid models
 │   ├── sheet/                # the pose sheet page
 │   └── ui/                   # glass toolbar, crew panel, Christmas trim, video settings
 ├── website/                  # the public gallery

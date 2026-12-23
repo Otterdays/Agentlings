@@ -30,6 +30,6 @@ export const seed = (): OfficeState => ({
     col: (i % 3) + (i > 5 ? 3 : 0), row: Math.floor((i % 6) / 3), enabled: i !== 1 && i !== 7,
   })),
   decor: { christmas: true },
-  room: 'cabin',
+  room: 'valley',
   selectedId: null,
 });

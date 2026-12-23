@@ -81,8 +81,10 @@ ${pass === 'guided' ? `  vec4 scout = texture2D(uScout, v * .5 + .5);
   }
   if (inked || (!hit && edge < 1.25)) { gl_FragColor = vec4(INK, 1.); return; }
   if (!hit) { gl_FragColor = vec4(0.); return; }
-  vec3 p = ro + rd * t; vec2 e = vec2(.35, -.35);
-  vec3 n = normalize(e.xyy * ${model}(p + e.xyy).x + e.yyx * ${model}(p + e.yyx).x + e.yxy * ${model}(p + e.yxy).x + e.xxx * ${model}(p + e.xxx).x);
+  vec3 p = ro + rd * t, n = vec3(0.);
+  // A loop, not a line each: every mention of the model is another copy for the driver to compile.
+  for (int i = 0; i < 4; i++) { vec3 e = i == 0 ? vec3(.35, -.35, -.35) : i == 1 ? vec3(-.35, -.35, .35) : i == 2 ? vec3(-.35, .35, -.35) : vec3(.35); n += e * ${model}(p + e).x; }
+  n = normalize(n);
   // Light is fixed to the view: above, left and in front.
   vec3 sun = place(normalize(vec3(-.45, .8, .55)));
   float lit = dot(n, sun), shade = smoothstep(-.12, .12, lit), gleam = smoothstep(.80, .92, lit);

@@ -8,7 +8,7 @@ The rule: **fast, with no loss of looks.** Anything that gives up looks for spee
 npm run perf
 ```
 
-It measures both rooms on your graphics card, compares them with the budget below and exits 1 if anything is over. It takes under a minute. Run it on a quiet machine. The first time on a new computer, run `npx playwright install chromium`.
+It measures all three rooms on your graphics card, compares them with the budget below and exits 1 if anything is over. It takes under a minute. Run it on a quiet machine. The first time on a new computer, run `npx playwright install chromium`.
 
 Run it before and after any change to how things are drawn.
 
@@ -16,15 +16,15 @@ Run it before and after any change to how things are drawn.
 
 The numbers live in `scripts/perf.mjs`. Change them there and here together, with a reason.
 
-| Measure | Budget | Cabin, 2026-12-16 | Lodge, 2026-12-16 | What breaks it |
-| --- | --- | --- | --- | --- |
-| Frames a second | at least 55 | 60 | 60 | Anything below |
-| Script per frame, median | 3 ms | 1.0 ms | 1.2 ms | Work redone every frame |
-| Shapes per frame | 1200 / 1800 | 822 | 1196 | Still art not wrapped in `still()` |
-| Line pieces per frame | 3000 | 679 | 887 | Big or many live curves |
-| New kept pictures in 5 s | 15 | 0 | 0 | A `still()` key that changes all the time |
-| Remembered paths | 120 | 15 | 16 | `path()` built from a moving value |
-| Unlike the old drawing | 0.5% of pixels | 0.09% | 0.10% | The two painters disagreeing |
+| Measure | Budget | Cabin, 2026-12-16 | Lodge, 2026-12-16 | Valley, 2026-12-22 | What breaks it |
+| --- | --- | --- | --- | --- | --- |
+| Frames a second | at least 55 | 60 | 60 | 60 | Anything below |
+| Script per frame, median | 3 ms | 1.0 ms | 1.2 ms | 1.2 ms | Work redone every frame |
+| Shapes per frame | 1200 / 1800 / 1800 | 822 | 1196 | 1455 | Still art not wrapped in `still()` |
+| Line pieces per frame | 3000 | 679 | 887 | 971 | Big or many live curves |
+| New kept pictures in 5 s | 15 | 0 | 0 | 0 | A `still()` key that changes all the time |
+| Remembered paths | 120 | 15 | 16 | 16 | `path()` built from a moving value |
+| Unlike the old drawing | 0.5% of pixels | 0.09% | 0.10% | 0.20% | The two painters disagreeing |
 
 Scene for the check: 1600x1000 window at 1.6x (2560x1600 pixels), demo brain off, everyone working.
 
@@ -51,6 +51,8 @@ Timings move with the machine. Counts (shapes, lines, pictures, paths) do not, s
 - **Use `dot()`** for snow, sparkle and other plain round specks.
 - **Skip what is off screen** with `seen()`.
 - **Solid models:** skip far parts with `near()`, and re-render 30 times a second, as Deer v2 does.
+- **Solid things that stand still** go through `drawSolidProp` (`src/scene/world/solidProp.ts`) inside `still()`. Rendered once, then as cheap as any picture.
+- **In a model's shader, mention the model as few times as you can.** Every mention is another copy to compile, and compiling is what a first visit waits for. Loop instead of repeating a line.
 - **No per-frame canvases, gradients or `drawImage` of the whole room.** Make them once.
 - **Panel effects:** animate only `opacity` or `transform`. Animating `filter` repaints the glass every frame.
 - **New canvas calls:** the painter only knows what the art uses. It throws if it meets something else: one shape per `path()`, colours as `#rrggbb` or `rgba()`, clips to an unturned box or oval. Add the call to `src/scene/gpu/painter.ts`, then run `npm run perf`.
@@ -64,4 +66,5 @@ Timings move with the machine. Counts (shapes, lines, pictures, paths) do not, s
 ## Known limits, not yet worth the work
 
 - Solid models are the largest single GPU cost for their size. Each new animal adds about 1 to 3 ms of GPU time per re-render.
+- With nothing cached, a first visit to the Valley loads in about 2 seconds, then fills in over about 3 more, in short stops, while its models compile. Zooming redraws everything: up to half a second normally, about 2 seconds if the models are still compiling.
 - The still room and its lighting fill every pixel, every frame.

@@ -36,6 +36,10 @@ export interface PropModel {
   shade: [number, number];
   /** Rays need shorter steps on rough shapes. */
   step?: number;
+  /** False when the model places its own snow. */
+  dust?: boolean;
+  /** Render at this many pixels whatever the zoom, and keep it. For huge things. */
+  fixed?: number;
 }
 
 const HELP = /* glsl */ `
@@ -84,14 +88,17 @@ void main() {
   if (inked || (!hit && edge < 1.2)) { gl_FragColor = vec4(INK, 1.); return; }
   if (!hit) { gl_FragColor = vec4(0.); return; }
   if (h.y >= 2.) { gl_FragColor = vec4(h.yzw - 2., 1.); return; }
-  vec3 p = ro + rd * t; vec2 e = vec2(.4, -.4);
-  vec3 n = normalize(e.xyy * model(p + e.xyy).x + e.yyx * model(p + e.yyx).x + e.yxy * model(p + e.yxy).x + e.xxx * model(p + e.xxx).x);
+  vec3 p = ro + rd * t, n = vec3(0.);
+  // Loops, not a line each: every mention of the model is another copy for the driver to compile.
+  for (int i = 0; i < 4; i++) { vec3 e = i == 0 ? vec3(.4, -.4, -.4) : i == 1 ? vec3(-.4, -.4, .4) : i == 2 ? vec3(-.4, .4, -.4) : vec3(.4); n += e * model(p + e).x; }
+  n = normalize(n);
   // Snow settles on whatever faces up, with a ragged edge.
   float settle = smoothstep(.0, .12, n.y - mix(1.15, .56, uSnow) + (noise3(p * .22) - .5) * .4);
-  vec3 base = mix(h.yzw, SNOW, settle);
+  vec3 base = mix(h.yzw, SNOW, settle${m.dust === false ? ' * 0.' : ''});
   vec3 sun = place(normalize(vec3(-.45, .8, .55)));
   float lit = dot(n, sun), shade = smoothstep(-.12, .14, lit), gleam = smoothstep(.80, .92, lit);
-  float tuck = clamp(min(model(p + n * 4.).x / 4., model(p + n * 12.).x / 11.), 0., 1.);
+  float tuck = 1.; for (int i = 0; i < 2; i++) { float far = i == 0 ? 4. : 11.5; tuck = min(tuck, model(p + n * far).x / far); }
+  tuck = max(tuck, 0.);
   // Snow shades to blue, everything else to purple-brown.
   bool white = base.b > .9 && base.r > .85;
   vec3 dark = base * (white ? vec3(.70, .78, .95) : vec3(.62, .54, .68));
@@ -108,27 +115,49 @@ const programs = new Map<string, WebGLProgram | null>();
 export function sharedGL() {
   if (gl === undefined || gl?.isContextLost()) {
     gl = document.createElement('canvas').getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false, preserveDrawingBuffer: true });
-    programs.clear();
+    programs.clear(); checked.clear(); settled.clear();
     if (gl) {
+      gl.canvas.width = gl.canvas.height = 2048;
       gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     }
   }
   return gl;
 }
+const checked = new Set<string>();
+function startProgram(g: WebGLRenderingContext, id: string, source: () => string) {
+  if (programs.has(id)) return;
+  const program = g.createProgram()!;
+  for (const [type, text] of [[g.VERTEX_SHADER, VERT], [g.FRAGMENT_SHADER, source()]] as const) {
+    const s = g.createShader(type)!;
+    g.shaderSource(s, text); g.compileShader(s); g.attachShader(program, s);
+  }
+  g.bindAttribLocation(program, 0, 'a'); g.linkProgram(program);
+  programs.set(id, program);
+}
+const settled = new Set<string>();
+let settledAt = 0;
+/**
+ * Compile at most one more model, and say which can be drawn. Called once a frame, so the first
+ * visit fills in over a second or two instead of freezing. Afterwards the driver remembers them.
+ */
+export function settle(models: PropModel[], frame: number): Set<string> {
+  const next = frame === settledAt ? undefined : models.find((m) => !settled.has(m.id));
+  if (next) { sharedProgram(next.id, () => frag(next)); settled.add(next.id); settledAt = frame; }
+  return settled;
+}
+/** The program under `id`, compiling it if need be. Leaves it in use. */
 export function sharedProgram(id: string, source: () => string): WebGLProgram | null {
   const g = sharedGL();
   if (!g) return null;
-  let program = programs.get(id);
-  if (program === undefined) {
-    program = g.createProgram()!;
-    for (const [type, text] of [[g.VERTEX_SHADER, VERT], [g.FRAGMENT_SHADER, source()]] as const) {
-      const s = g.createShader(type)!;
-      g.shaderSource(s, text); g.compileShader(s); g.attachShader(program, s);
-      if (!g.getShaderParameter(s, g.COMPILE_STATUS)) { console.error(`${id} shader:`, g.getShaderInfoLog(s)); program = null; break; }
+  startProgram(g, id, source);
+  let program = programs.get(id) ?? null;
+  if (program && !checked.has(id)) {
+    checked.add(id);
+    if (!g.getProgramParameter(program, g.LINK_STATUS)) {
+      console.error(`${id} shader:`, g.getProgramInfoLog(program), ...(g.getAttachedShaders(program) ?? []).map((s) => g.getShaderInfoLog(s)));
+      programs.set(id, (program = null));
     }
-    if (program) { g.bindAttribLocation(program, 0, 'a'); g.linkProgram(program); }
-    programs.set(id, program);
   }
   if (program) { g.useProgram(program); g.enableVertexAttribArray(0); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0); }
   return program;
@@ -136,7 +165,7 @@ export function sharedProgram(id: string, source: () => string): WebGLProgram | 
 
 const pictures = new Map<string, HTMLCanvasElement>();
 /** Forget every picture, for a new zoom. */
-export const dropPictures = () => pictures.clear();
+export const dropPictures = () => { for (const k of pictures.keys()) if (!k.startsWith('peak')) pictures.delete(k); };
 
 export const lookKey = (m: PropModel, l: PropLook) => `${m.id} ${l.yaw.toFixed(2)} ${+l.on} ${l.snow} ${l.kind} ${+l.christmas}`;
 
@@ -146,7 +175,7 @@ export const lookKey = (m: PropModel, l: PropLook) => `${m.id} ${l.yaw.toFixed(2
  */
 export function drawSolidProp(c: C, m: PropModel, look: PropLook, scale: number, keep = true): boolean {
   // Oversampled, then smoothed down by drawImage.
-  const size = Math.min(2048, Math.ceil(m.frame * scale * 2)), key = `${lookKey(m, look)} ${size}`;
+  const size = Math.min(2048, m.fixed && scale > 0.5 ? m.fixed : Math.ceil(m.frame * scale * 2)), key = `${lookKey(m, look)} ${size}`;
   let image = pictures.get(key);
   if (!image) {
     const program = sharedProgram(m.id, () => frag(m)), g = gl;

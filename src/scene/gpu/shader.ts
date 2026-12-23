@@ -110,19 +110,21 @@ void main() {
   colour = c;
 }`;
 
-/** The still room. `uAt` is where this strip starts and how wide it is, in pixels. */
+/** The still room. `uAt` is where this tile starts and its size, in pixels. */
 export const BACK_VERT = /* glsl */ `#version 300 es
-uniform vec2 uSize, uAt;
+uniform vec2 uSize;
+uniform vec4 uAt;
 void main() {
   vec2 at = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1));
-  gl_Position = vec4((uAt.x + at.x * uAt.y) / uSize.x * 2. - 1., 1. - at.y * 2., 0., 1.);
+  gl_Position = vec4((uAt.x + at.x * uAt.z) / uSize.x * 2. - 1., 1. - (uAt.y + at.y * uAt.w) / uSize.y * 2., 0., 1.);
 }`;
 export const BACK_FRAG = /* glsl */ `#version 300 es
 precision highp float; precision highp sampler2D;
-uniform vec2 uSize, uAt;
+uniform vec2 uSize;
+uniform vec4 uAt;
 uniform sampler2D uPicture, uLight;
 out vec4 colour;
 void main() {
-  ivec2 p = ivec2(gl_FragCoord.x - uAt.x, uSize.y - gl_FragCoord.y);
+  ivec2 p = ivec2(gl_FragCoord.x - uAt.x, uSize.y - gl_FragCoord.y - uAt.y);
   colour = vec4(texelFetch(uPicture, p, 0).rgb * texture(uLight, gl_FragCoord.xy / uSize).rgb, 1.);
 }`;

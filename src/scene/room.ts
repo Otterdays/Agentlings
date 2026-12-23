@@ -170,9 +170,21 @@ function plant(c: C, x: number, y: number) {
   box(c, x - 16, y - 24, 32, 7, 2, '#d98259');
 }
 
+/** Standing open, so the crew can come and go. */
+function openDoor(c: C, x: number) {
+  box(c, x - 52, 708, 104, 54, 4, '#7a3f2c');
+  c.fillStyle = '#c98e52'; c.fillRect(x - 42, 704, 84, 58);
+  c.strokeStyle = 'rgba(88,46,20,.5)'; c.lineWidth = 1.5; for (const y of [722, 742]) { c.beginPath(); c.moveTo(x - 42, y); c.lineTo(x + 42, y); c.stroke(); }
+  c.fillStyle = 'rgba(255,230,180,.25)'; c.fillRect(x - 42, 704, 84, 4);
+  // The two leaves, folded back against the wall.
+  for (const s of [-1, 1]) { box(c, x + (s < 0 ? -92 : 52), 752, 40, 13, 3, '#a4523a', 2.2); oval(c, x + s * 60, 758, 2.6, 2.6, '#f2c14e', 1.5); }
+  box(c, x - 50, 760, 100, 12, 4, '#9a918b', 2.2);
+}
+
 /** Everything that never moves. Rendered once per resize. */
 export function drawStaticRoom(c: C, L: Layout, vis: Rect) {
-  snowfield(c, L, vis);
+  // The valley paints its own land.
+  if (!L.world) snowfield(c, L, vis);
   const { l, r: R, door } = L, wallTop = WALL_TOP, floorTop = FLOOR_TOP, r = rng(9), long = R + 28;
   c.fillStyle = 'rgba(84,108,160,.3)'; c.beginPath(); c.roundRect(34, 40, R + 26, 742, 20); c.fill();
   floor(c, L); rug(c, L);
@@ -206,8 +218,11 @@ export function drawStaticRoom(c: C, L: Layout, vis: Rect) {
   fireplace(c, L);
 
   // Front door and mat.
-  box(c, door - 48, 712, 96, 47, 4, '#7a3f2c'); box(c, door - 40, 718, 80, 34, 3, '#a4523a', 2);
-  oval(c, door + 28, 735, 4, 4, '#f2c14e', 2);
+  if (L.world) openDoor(c, door);
+  else {
+    box(c, door - 48, 712, 96, 47, 4, '#7a3f2c'); box(c, door - 40, 718, 80, 34, 3, '#a4523a', 2);
+    oval(c, door + 28, 735, 4, 4, '#f2c14e', 2);
+  }
   box(c, door - 42, 676, 84, 32, 5, '#7d8c5a'); c.strokeStyle = '#dfe0b4'; c.lineWidth = 2; c.strokeRect(door - 35, 683, 70, 18);
   L.plants.forEach((p) => plant(c, p.x, p.y));
 }
@@ -235,33 +250,37 @@ export function drawOutdoorSnow(c: C, L: Layout, t: number, vis: Rect, amount = 
   c.save(); c.beginPath(); c.rect(vis.x, vis.y, vis.w, vis.h); c.rect(38, 22, L.r + 4, 734); c.clip('evenodd');
   c.fillStyle = 'rgba(255,255,255,.95)';
   for (const f of amount < 1 ? flakes.slice(0, flakes.length * amount) : flakes) {
-    const y = ((f.y + t * 0.045 * f.v) % 1) * vis.h, u = f.x + Math.sin(t * 0.5 + f.p) * 0.008 + t * 0.006 - vis.x / vis.w, x = (u - Math.floor(u)) * vis.w;
+    // In the valley the flakes stay put in the world while the camera moves up and down.
+    const v = f.y + t * 0.045 * f.v - (L.world ? vis.y / vis.h : 0), y = (v - Math.floor(v)) * vis.h, u = f.x + Math.sin(t * 0.5 + f.p) * 0.008 + t * 0.006 - vis.x / vis.w, x = (u - Math.floor(u)) * vis.w;
     dot(c, vis.x + x, vis.y + y, f.s);
   }
   c.restore();
 }
 
-export function drawFire(c: C, L: Layout, t: number) {
-  const { x } = L.fire;
+export const drawFire = (c: C, L: Layout, t: number) => flame(c, L.fire.x, 188, t);
+
+/** Flames with their base at x,y. */
+export function flame(c: C, x: number, y: number, t: number, k0 = 1) {
+  if (k0 !== 1) { c.save(); c.translate(x, y); c.scale(k0, k0); flame(c, 0, 0, t); c.restore(); return; }
   for (const [w, h, col, k] of [[25, 46, '#e2572f', 0], [18, 35, '#f5932f', 2], [10, 22, '#ffd867', 4]] as const) {
     const f = Math.sin(t * 9 + k) * 4 + Math.sin(t * 15 + k * 3) * 2.5, s = Math.sin(t * 6 + k) * 4;
-    c.beginPath(); c.moveTo(x - w, 188);
-    c.bezierCurveTo(x - w - 3, 188 - h * 0.5, x - w * 0.3 + s, 188 - h * 0.5, x + s, 188 - h - f);
-    c.bezierCurveTo(x + w * 0.4 + s, 188 - h * 0.6, x + w + 3, 188 - h * 0.4, x + w, 188); c.closePath();
+    c.beginPath(); c.moveTo(x - w, y);
+    c.bezierCurveTo(x - w - 3, y - h * 0.5, x - w * 0.3 + s, y - h * 0.5, x + s, y - h - f);
+    c.bezierCurveTo(x + w * 0.4 + s, y - h * 0.6, x + w + 3, y - h * 0.4, x + w, y); c.closePath();
     c.fillStyle = col; c.fill();
     if (!k) { c.lineWidth = 2; c.strokeStyle = '#7b2419'; c.stroke(); }
   }
   for (let i = 0; i < 6; i++) {
     const p = (t * 0.5 + i / 6) % 1;
     c.globalAlpha = 1 - p; c.fillStyle = '#ffc25a';
-    c.fillRect(x + Math.sin(i * 9 + t * 2) * 18, 178 - p * 46, 2.5, 2.5);
+    c.fillRect(x + Math.sin(i * 9 + t * 2) * 18, y - 10 - p * 46, 2.5, 2.5);
   }
   c.globalAlpha = 1;
 }
 
 /** Cool ambient outdoors, warm dim ambient indoors, with moonlit pools below each window. */
-export function drawAmbient(c: C, L: Layout, vis: Rect) {
-  c.fillStyle = '#9fb4e2'; c.fillRect(vis.x, vis.y, vis.w, vis.h);
+export function drawAmbient(c: C, L: Layout, vis: Rect, outdoors = '#9fb4e2') {
+  c.fillStyle = outdoors; c.fillRect(vis.x, vis.y, vis.w, vis.h);
   c.fillStyle = '#b2968e'; c.fillRect(40, 24, L.r, 732);
   for (const w of L.windows) { c.fillStyle = '#e4edff'; c.fillRect(w.x, w.y, w.w, w.h); }
   c.globalCompositeOperation = 'lighter';

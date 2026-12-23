@@ -58,7 +58,7 @@ export function mountToolbar(root: HTMLElement, store: OfficeStore, brain: Brain
     document.body.classList.toggle('xmas', s.decor.christmas);
   };
   store.subscribe(sync); sync();
-  return (f: { close: boolean; canZoom: boolean }) => { close = f.close; zoom.hidden = !f.canZoom; zoom.textContent = close ? 'See whole room' : 'Zoom in'; };
+  return (f: { close: boolean; canZoom: boolean }) => { close = f.close; zoom.hidden = !f.canZoom; zoom.textContent = !close ? 'Zoom in' : store.get().room === 'valley' ? 'See whole valley' : 'See whole room'; };
 }
 
 export function mountPanel(root: HTMLElement, store: OfficeStore, onResize: () => void, ...tools: HTMLElement[]) {

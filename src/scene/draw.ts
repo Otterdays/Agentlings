@@ -54,15 +54,17 @@ function cachedPath(d: string) {
 
 export const shadow = (c: C, x: number, y: number, rx: number, ry: number, a = 0.24) => oval(c, x, y, rx, ry, `rgba(40,18,10,${a})`, 0);
 
-let seenL = -Infinity, seenR = Infinity;
-/** Tell the draw helpers which world columns are on screen, so the rest is skipped. */
-export function setSeen(l: number, r: number) { seenL = l; seenR = r; }
+let seenL = -Infinity, seenR = Infinity, seenT = -Infinity, seenB = Infinity;
+/** Tell the draw helpers which part of the world is on screen, so the rest is skipped. */
+export function setSeen(l: number, r: number, t = -Infinity, b = Infinity) { seenL = l; seenR = r; seenT = t; seenB = b; }
 export const seen = (x: number, pad: number) => x + pad > seenL && x - pad < seenR;
+/** The same, up and down too. For the valley, which is taller than the screen. */
+export const seenAt = (x: number, y: number, padX: number, padY: number) => seen(x, padX) && y + padY > seenT && y - padY < seenB;
 
 const glows = new Map<string, HTMLCanvasElement>();
-/** Soft round light. Cached per colour, so hundreds are cheap. */
-export function glow(c: C, x: number, y: number, r: number, rgb: string, a: number) {
-  if (a <= 0 || !seen(x, r)) return;
+/** Soft round light. Cached per colour, so hundreds are cheap. `always` skips the on-screen test, for a moved or stretched canvas. */
+export function glow(c: C, x: number, y: number, r: number, rgb: string, a: number, always = false) {
+  if (a <= 0 || (!always && !seenAt(x, y, r, r))) return;
   const fast = gpu(c);
   if (fast) { fast.glow(x, y, r, rgb, a); return; }
   let g = glows.get(rgb);

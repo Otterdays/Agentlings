@@ -2,7 +2,7 @@ export const STATUSES = ['idle', 'working', 'walking', 'needs_input', 'error'] a
 export type AgentStatus = (typeof STATUSES)[number];
 
 export type Hat = 'santa' | 'beanie' | 'bear' | 'headphones' | 'elf' | 'antlers';
-export type RoomId = 'cabin' | 'lodge';
+export type RoomId = 'cabin' | 'lodge' | 'valley';
 
 export interface AgentLook {
   skin: string;

@@ -19,6 +19,9 @@ vec4 tier(vec3 p, float i, float low, float high, float wide) {
   float d = max((r - out_) * .78, droop - p.y);
   d = max(d, p.y - high);
   vec3 c = mix(PINE * .84, PINE * 1.12, smoothstep(.15, .9, finger * (1. - h * .6)));
+  // Snow lies along each bough and leaves the drooping rim green.
+  float up = (p.y - droop) / (high - low), line = mix(1.3, .17, min(uSnow, 1.)) - .10 * finger + (noise3(p * .13 + i) - .5) * .22;
+  if (uSnow > .05) c = mix(c, SNOW, smoothstep(line, line + .035, up));
   return vec4(d - 1.6, c);
 }
 vec4 lights(vec3 p, float low, float wide, float i) {
@@ -44,21 +47,24 @@ const birch: PropModel = {
   id: 'birch', name: 'Birch', frame: 220, centre: 88, box: [150, 188, 14], shade: [26, 8],
   parts: /* glsl */ `
 vec3 bark(vec3 p) { float m = noise3(vec3(p.xz * .12, p.y * .55)); return mix(vec3(.93, .90, .88), vec3(.30, .25, .28), smoothstep(.70, .76, m)); }
-vec4 trunk(vec3 p) { float d = min(bone(p, vec3(0.), vec3(3., 80., 0.), 7.5, 5.), bone(p, vec3(3., 80., 0.), vec3(-2., 158., 1.), 5., 1.4)); return vec4(d, bark(p)); }
-vec4 branch(vec3 p, float i) {
-  float a = i * 2.4 + uKind * 1.3, up = 66. + i * 13., l = 46. - i * 4.5; vec3 from = vec3(3. - i * .4, up, 0.), dir = vec3(cos(a), 0., sin(a));
-  vec3 mid = from + dir * l * .6 + vec3(0., l * .45, 0.), tip = from + dir * l + vec3(0., l * 1.05, 0.), twig = mid + vec3(-dir.z, 1.1, dir.x) * l * .42;
-  float d = min(bone(p, from, mid, 3.1, 2.2), min(bone(p, mid, tip, 2.2, 1.), bone(p, mid, twig, 1.8, .9)));
-  return vec4(d, vec3(.62, .53, .53));
+float trunk(vec3 p) { return min(bone(p, vec3(0.), vec3(3., 80., 0.), 7.5, 5.), bone(p, vec3(3., 80., 0.), vec3(-2., 158., 1.), 5., 1.4)); }
+float branches(vec3 p) {
+  float d = 1e3;
+  for (int k = 0; k < 6; k++) {
+    float i = float(k), a = i * 2.4 + uKind * 1.3, up = 66. + i * 13., l = 46. - i * 4.5; vec3 from = vec3(3. - i * .4, up, 0.), dir = vec3(cos(a), 0., sin(a));
+    vec3 mid = from + dir * l * .6 + vec3(0., l * .45, 0.), tip = from + dir * l + vec3(0., l * 1.05, 0.), twig = mid + vec3(-dir.z, 1.1, dir.x) * l * .42;
+    for (int j = 0; j < 3; j++) d = min(d, bone(p, j == 0 ? from : mid, j == 0 ? mid : j == 1 ? tip : twig, j == 0 ? 3.1 : 2.2, j == 0 ? 2.2 : 1.));
+  }
+  return d;
 }
 vec4 bauble(vec3 p, float i) {
   float a = i * 2.4 + uKind * 1.3, l = 46. - i * 4.5; vec3 at = vec3(3. - i * .4 + cos(a) * l * .75, 62. + i * 13. + l * .42, sin(a) * l * .75);
   vec4 d = vec4(length(p - at) - 4.4, mod(i, 2.) < .5 ? RED : BRASS); return join(d, vec4(bone(p, at, at + vec3(0., 12., 0.), .5, .5), DARKWOOD));
 }
 vec4 model(vec3 p) {
-  float n = uKind > .5 && uKind < 1.5 ? 1. : 0.; vec4 d = trunk(p);
-  if (n > .5) d = join(d, trunk(p * 1.35 + vec3(-22., 0., 8.)) * vec4(.74, 1., 1., 1.));
-  for (int i = 0; i < 6; i++) { d = blend(d, branch(p, float(i)), 1.5); }
+  if (uKind > 1.5 && uKind < 2.5) p.x -= 13. * sin(p.y * .035); if (uKind > 2.5) p.xz *= .78;
+  float t = trunk(p); if (uKind > .5 && uKind < 1.5) t = min(t, trunk(p * 1.35 + vec3(-22., 0., 8.)) * .74);
+  vec4 d = blend(vec4(t, bark(p)), vec4(branches(p), .62, .53, .53), 1.5);
   if (uXmas > .5 && uOn > .5) for (int i = 0; i < 5; i++) d = join(d, bauble(p, float(i)));
   return d;
 }` };
@@ -198,7 +204,13 @@ vec4 bow(vec3 p) {
   d = join(d, vec4(bone(q, vec3(0.), vec3(5., -12., 0.), 1.6, 2.2), RED * .9)); return join(d, vec4(length(q) - 2.6, RED * 1.15));
 }
 vec4 spiral(vec3 p) { float a = atan(p.z, p.x), y = p.y - a / 6.2832 * 14.; y = (fract(y / 14.) - .5) * 14.; return vec4(max(length(vec2(length(p.xz) - 3.4, y)) - 1.9, max(p.y - 62., 12. - p.y)) * .8, GREEN); }
-vec4 model(vec3 p) { vec4 d = join(pole(p), lampBox(p)); d = join(d, cap(p)); if (uXmas > .5) { d = join(d, spiral(p)); d = join(d, bow(p)); } return d; }` };
+// Kinds: 0 a post, 1 two lamps on an arm, 2 short, 3 leaning with a sign.
+vec4 arm(vec3 p) { vec4 d = vec4(bone(p, vec3(-19., 72., 0.), vec3(19., 72., 0.), 2.2, 2.2), IRON); return join(d, vec4(length(p - vec3(0., 78., 0.)) - 4., BRASS)); }
+vec4 sign_(vec3 p) { return join(vec4(box3(p, vec3(10., 52., 4.), vec3(19., 6.5, 2.), 1.5), WOOD), vec4(box3(p, vec3(-8., 38., 4.), vec3(17., 6., 2.), 1.5), WOOD * .85)); }
+vec4 model(vec3 p) {
+  if (uKind > 1.5 && uKind < 2.5) p.y += 26. * smoothstep(0., 20., p.y); if (uKind > 2.5) p.x -= p.y * .05;
+  bool twin = uKind > .5 && uKind < 1.5; vec3 q = twin ? vec3(abs(p.x) - 19., p.y + 4., p.z) : p;
+  vec4 d = join(pole(p), lampBox(q)); d = join(d, cap(q)); if (twin) d = join(d, arm(p)); if (uKind > 2.5) d = join(d, sign_(p)); if (uXmas > .5) { d = join(d, spiral(p)); d = join(d, bow(p)); } return d; }` };
 
 const snowman: PropModel = {
   id: 'snowman', name: 'Snowman', frame: 134, centre: 48, box: [112, 114, 14], shade: [28, 9],
@@ -223,7 +235,7 @@ vec4 arms(vec3 p) {
   return vec4(min(d, bone(q, h, h + vec3(1., 8., 2.), 1.3, .8)), DARKWOOD);
 }
 vec4 scarf(vec3 p) {
-  vec3 c = uXmas > .5 ? GREEN : RED; float stripe = step(.5, fract(p.y * .13));
+  vec3 c = uKind < .5 ? RED : uKind < 1.5 ? GREEN : uKind < 2.5 ? vec3(.40, .56, .77) : vec3(.90, .64, .26); if (uXmas > .5) c = uKind < .5 ? GREEN : uKind < 1.5 ? RED : c; float stripe = step(.5, fract(p.y * .13));
   vec4 d = vec4(ring(p, vec3(0., 61., 0.), 13., 4.4), c);
   return join(d, vec4(box3(p, vec3(8., 49., 16.5), vec3(4.4, 12., 1.8), 1.6), mix(c, CREAM, stripe)));
 }
@@ -252,13 +264,15 @@ vec4 log_(vec3 p, float a, float lift) {
   vec3 c = mix(WOOD * .85, uOn > .5 ? 2. + vec3(1., .50, .16) : vec3(.22, .17, .19), smoothstep(26., 34., along + noise3(p * .4) * 9.)); return vec4(d, c);
 }
 vec4 embers(vec3 p) { vec3 c = uOn > .5 ? 2. + mix(vec3(.93, .33, .14), vec3(1., .78, .32), step(.52, noise3(p * .34))) : vec3(.36, .31, .34); return vec4(ball(p, vec3(0., 1., 0.), vec3(29., 7., 29.)), c); }
+vec4 treats(vec3 p) { vec3 q = vec3(abs(p.x), p.yz); vec3 a = vec3(50., 2., 14.), b = vec3(17., 40., 8.); return join(vec4(bone(q, a, b, 1.5, 1.2), DARKWOOD), vec4(ball(q, b, vec3(5.5, 5., 5.)), CREAM)); }
+vec4 logPile(vec3 p) { vec3 q = p - vec3(0., 0., 44.); float x = abs(q.x) - 7.; return vec4(min(length(vec2(length(vec2(x, q.y - 6.)) - 0., max(abs(q.z) - 6., 0.))) - 6.5, length(vec2(length(vec2(q.x, q.y - 17.)), max(abs(q.z) - 6., 0.))) - 6.5), WOOD); }
 vec4 pot(vec3 p) {
   vec3 q = vec3(abs(p.x), p.yz); vec4 d = vec4(bone(q, vec3(40., 0., 0.), vec3(33., 54., 0.), 2.4, 2.), DARKWOOD); d = join(d, vec4(bone(p, vec3(-38., 52., 0.), vec3(38., 52., 0.), 2., 2.), DARKWOOD));
   d = join(d, vec4(max(ball(p, vec3(0., 38., 0.), vec3(13., 11., 13.)), p.y - 42.), vec3(.30, .28, .36))); return join(d, vec4(bone(q, vec3(11., 42., 0.), vec3(0., 52., 0.), .8, .8), vec3(.30, .28, .36)));
 }
 vec4 model(vec3 p) {
   vec4 d = join(stones(p), embers(p)); for (int i = 0; i < 5; i++) d = join(d, log_(p, float(i) * 1.2566 + .3 + uKind, float(i) * 1.5));
-  if (uKind > .5 && uKind < 1.5) d = join(d, pot(p)); return d;
+  if (uKind > .5 && uKind < 1.5) d = join(d, pot(p)); if (uKind > 1.5 && uKind < 2.5) d = join(d, treats(p)); if (uKind > 2.5) d = join(d, logPile(p)); return d;
 }` };
 
 const bench: PropModel = {
@@ -301,7 +315,8 @@ const sled: PropModel = {
   id: 'sled', name: 'Sled', frame: 170, centre: 36, box: [152, 84, 18], shade: [60, 13],
   parts: /* glsl */ `
 // Kinds: 0 firewood, 1 sacks, 2 empty, 3 milk churns. At Christmas, all carry presents.
-vec4 runners(vec3 p) { vec3 q = vec3(p.xy, abs(p.z)); float d = bone(q, vec3(-52., 4., 21.), vec3(44., 4., 21.), 2.8, 2.8); d = min(d, bone(q, vec3(44., 4., 21.), vec3(61., 14., 21.), 2.8, 2.6)); d = min(d, bone(q, vec3(61., 14., 21.), vec3(60., 29., 21.), 2.6, 2.4)); return vec4(min(d, bone(q, vec3(60., 29., 21.), vec3(51., 32., 21.), 2.4, 2.4)), RED); }
+vec3 paint() { return uKind < .5 ? RED : uKind < 1.5 ? GREEN : uKind < 2.5 ? vec3(.40, .56, .77) : vec3(.90, .64, .26); }
+vec4 runners(vec3 p) { vec3 q = vec3(p.xy, abs(p.z)); float d = bone(q, vec3(-52., 4., 21.), vec3(44., 4., 21.), 2.8, 2.8); d = min(d, bone(q, vec3(44., 4., 21.), vec3(61., 14., 21.), 2.8, 2.6)); d = min(d, bone(q, vec3(61., 14., 21.), vec3(60., 29., 21.), 2.6, 2.4)); return vec4(min(d, bone(q, vec3(60., 29., 21.), vec3(51., 32., 21.), 2.4, 2.4)), paint()); }
 vec4 struts(vec3 p) { float k = clamp(floor(p.x / 32. + .5), -1., 1.); vec3 q = vec3(p.x - k * 32., p.y, abs(p.z)); return vec4(min(bone(q, vec3(0., 4., 21.), vec3(0., 20., 17.), 2.4, 2.4), box3(q, vec3(0., 19., 0.), vec3(3., 2.5, 20.), 1.)), DARKWOOD); }
 vec4 slats(vec3 p) { float k = clamp(floor(p.z / 10. + .5), -2., 2.); return vec4(box3(vec3(p.xy, p.z - k * 10.), vec3(0., 24., 0.), vec3(51., 2.6, 4.), 1.), WOOD * (1.05 + .07 * k)); }
 vec4 rope(vec3 p) { return vec4(min(bone(p, vec3(58., 28., 21.), vec3(72., 14., 0.), 1.1, 1.1), bone(p, vec3(58., 28., -21.), vec3(72., 14., 0.), 1.1, 1.1)), CREAM * .9); }
@@ -313,6 +328,7 @@ vec4 gift(vec3 p, vec3 c, vec3 h, vec3 paper, vec3 tie) {
   return join(d, vec4(ball(q, vec3(4., 2.6, 0.), vec3(4.6, 3., 2.4)), tie));
 }
 vec4 load(vec3 p) {
+  if (uXmas > .5 && uKind > .5) { if (uKind > 1.5 && uKind < 2.5) p.x = -p.x - 16.; vec4 d = gift(p, vec3(-24., 27., 0.), vec3(18., 9. + 5. * uKind, 16.), uKind > 2.5 ? BRASS : GREEN, uKind > 2.5 ? GREEN : CREAM); d = join(d, gift(p, vec3(13., 27., 0.), vec3(13., 21. - 4. * uKind, 13.), RED, uKind < 1.5 ? BRASS : CREAM)); return uKind > 1.5 ? join(d, gift(p, vec3(-3., 52., 0.), vec3(0.1), RED, RED)) : d; }
   if (uXmas > .5) { vec4 d = gift(p, vec3(-28., 27., 0.), vec3(16., 13., 15.), RED, CREAM); d = join(d, gift(p, vec3(8., 27., 4.), vec3(15., 9., 14.), GREEN, BRASS)); d = join(d, gift(p, vec3(-26., 53., 0.), vec3(11., 8., 10.), BRASS, RED)); return join(d, gift(p, vec3(9., 45., 3.), vec3(9., 10., 9.), vec3(.40, .56, .77), CREAM)); }
   if (uKind < .5) return firewood(p); if (uKind < 1.5) return join(sack(p, vec3(-26., 26., 0.), 1.1), sack(p, vec3(12., 26., 3.), .9)); if (uKind < 2.5) return vec4(box3(p, vec3(-34., 28.5, 0.), vec3(14., 2.4, 19.), 1.5), RED); return join(churn(p, vec3(-28., 26., 0.)), churn(p, vec3(4., 26., 0.)));
 }
@@ -362,7 +378,7 @@ const rock: PropModel = {
 vec4 lump(vec3 p, vec3 c, vec3 r, float s) {
   float d = ball(p, c, r); vec3 q = (p - c) / r;
   // Flat faces chipped off the round.
-  for (int i = 0; i < 6; i++) { float f = float(i) + s * 7.; vec3 n = normalize(vec3(hash1(f) - .5, hash1(f + 3.3) * .8 - .1, hash1(f + 8.1) - .5)); d = max(d, (dot(q, n) - .76) * min(r.x, r.y)); }
+  for (int i = 0; i < 9; i++) { float f = float(i) + s * 7.; vec3 n = normalize(vec3(hash1(f) - .5, hash1(f + 3.3) * .8 - .1, hash1(f + 8.1) - .5)); d = max(d, (dot(q, n) - .60) * min(r.x, r.y)); }
   return vec4(d - 1.5, STONE * mix(.86, 1.12, noise3(p * .11 + s)));
 }
 vec4 crystals(vec3 p) { vec4 d = vec4(1e3, CREAM); for (int i = 0; i < 3; i++) { float f = float(i); vec3 a = vec3(18. + f * 7., 2., 20. - f * 6.), b = a + vec3(4. + f * 3., 24. - f * 6., 5.); d = join(d, vec4(max(bone(p, a, b, 5., 1.2), -p.y), 2. + mix(vec3(.45, .74, .95), vec3(.80, .95, 1.), step(b.x, p.x + 3.)))); } return d; }
@@ -373,22 +389,31 @@ vec4 model(vec3 p) {
 }` };
 
 const peak: PropModel = {
-  id: 'peak', name: 'Mountain', frame: 860, centre: 250, box: [856, 650, 120], shade: [0, 0], step: 0.5,
+  id: 'peak', name: 'Mountain', frame: 900, centre: 250, dust: false, fixed: 1500, box: [856, 650, 120], shade: [0, 0], step: 0.5,
   parts: /* glsl */ `
 // Kinds: 0 to 3 are different mountains. Lit ones catch the last sun.
-float ridge(vec2 p) { float s = 0., a = 1., f = .0065; for (int i = 0; i < 5; i++) { s += a * (1. - abs(noise3(vec3(p * f, uKind * 9.1 + 3.)) * 2. - 1.)); a *= .5; f *= 2.05; p = p.yx + 31.; } return s; }
+// Sharp folds run down from the top, so light and shade fall in clean planes.
+float fold(float x) { return abs(fract(x) - .5) * 2.; }
+float cone(vec2 q, float R, float seed) {
+  float r = length(q) / R, a = atan(q.y, q.x) / 6.2832;
+  float cut = fold(a * 5. + seed + r * .22) * .30 + fold(a * 11. + seed * 2.3 - r * .5) * .13 + (noise3(vec3(q * .022, seed)) - .5) * .10;
+  return 1. - r * (1. + cut * smoothstep(.04, .5, r)) - .10 * fold(r * 3. + a * 2. + seed) * smoothstep(.1, .5, r);
+}
 float height_(vec2 p) {
-  float r = length(p * vec2(1., 1.15)); vec2 o = p - vec2(170. - uKind * 95., 40.);
-  float main_ = 560. * pow(max(0., 1. - r / 400.), 1.12), side = 330. * pow(max(0., 1. - length(o) / 250.), 1.1);
-  return max(main_, side) * (.62 + .24 * ridge(p + uKind * 100.)) - 6.;
+  float s = uKind * 2.37 + .4; vec2 o = vec2(uKind < .5 ? 190. : uKind < 1.5 ? -185. : uKind < 2.5 ? 150. : -150., 30.);
+  float main_ = 560. * cone(p + vec2(o.x * .35, 0.), 330., s), side = (330. + 45. * fract(uKind * .37)) * cone(p - o, 225., s + 3.1);
+  return max(main_, side) - 4.;
 }
 vec4 model(vec3 p) {
-  if (p.y > 640.) return vec4(p.y - 630., SNOW); float r = length(p.xz); if (r > 415.) return vec4(r - 405., SNOW);
-  float h = height_(p.xz), d = (p.y - h) * .5; vec3 rock = vec3(.52, .52, .68);
-  // Bare rock where it is steep or low, snow above.
-  float bare = noise3(vec3(p.xz * .035, p.y * .02)) + noise3(p * .012) * .7 - p.y * .0011; vec3 c = mix(SNOW * vec3(.97, .98, 1.), rock * mix(.85, 1.15, noise3(p * .05)), smoothstep(.86, .9, bare));
-  if (uOn > .5) c = mix(c, vec3(1., .80, .72), .55 * smoothstep(260., 460., p.y));
-  return vec4(max(d, -p.y - 4.), c);
+  if (p.y > 600.) return vec4(p.y - 590., SNOW); float r = length(p.xz); if (r > 415.) return vec4(r - 405., SNOW);
+  float h = height_(p.xz), d = (p.y - h) * .5, a = atan(p.z, p.x) / 6.2832;
+  vec3 rock = vec3(.47, .48, .66) * mix(.88, 1.12, fold(p.y * .011 + noise3(p * .02) * .8));
+  // The snow line is jagged and runs lower in the gullies.
+  float line = mix(520., 215., min(uSnow, 1.)) - 110. * fold(a * 11. + uKind) - 60. * fold(a * 23. + 1.) + 60. * noise3(p * .03);
+  vec3 c = mix(rock, SNOW, smoothstep(line, line + 5., p.y));
+  c = mix(c, SNOW * .97, smoothstep(.70, .74, noise3(vec3(p.x * .045, p.y * .013, p.z * .045))) * min(uSnow, 1.));
+  if (uOn > .5) c = mix(c, c * vec3(1.1, .84, .78), smoothstep(230., 430., p.y));
+  return vec4(max(d, -p.y), c);
 }` };
 
 /** Every solid model in the valley. */

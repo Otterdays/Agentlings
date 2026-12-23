@@ -2,6 +2,8 @@ import type { AgentState, CubicleSlot } from '../core/types';
 import { findPath, seatOf, type Dir, type Layout, type Pt, type Spot } from './layout';
 
 const SPEED = 92;
+/** Out in the cold, everyone hurries. */
+const OUTDOORS = 165;
 
 /** The on-screen body of one agent. Turns a backend status into movement. */
 export class Actor {
@@ -55,7 +57,7 @@ export class Actor {
     else if (lostDesk) this.go(any(free((s) => !!s.sit)) ?? any(free()));
 
     this.moving = !this.arrived;
-    let left = SPEED * dt;
+    let left = (this.y > 770 ? OUTDOORS : SPEED) * dt;
     while (this.path.length && left > 0) {
       const n = this.path[0], dx = n.x - this.x, dy = n.y - this.y, d = Math.hypot(dx, dy);
       if (d > 0.5) this.dir = Math.abs(dx) > Math.abs(dy) * 0.9 ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up';

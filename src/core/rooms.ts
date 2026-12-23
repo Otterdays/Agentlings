@@ -4,6 +4,8 @@ import type { AgentState, CubicleSlot, OfficeState, RoomId } from './types';
 export const ROOMS: Record<RoomId, { label: string; desks: number }> = {
   cabin: { label: 'Cabin', desks: 6 },
   lodge: { label: 'Lodge', desks: 12 },
+  /** The Lodge again, with a whole world outside its door. */
+  valley: { label: 'Valley', desks: 12 },
 };
 
 export const desksIn = (s: OfficeState): CubicleSlot[] => s.cubicles.slice(0, ROOMS[s.room].desks);
