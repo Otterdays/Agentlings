@@ -3,6 +3,8 @@
  * only the person in front of the screen gives up looks for speed.
  */
 export interface Video {
+  /** Solid 3D models or the older flat drawing, for crew and furniture. */
+  style: 'solid' | 'flat';
   /** Who paints the room. Classic is the original 2D canvas, kept to compare. */
   engine: 'fast' | 'classic';
   /** Frames a second. 0 follows the screen. */
@@ -18,7 +20,7 @@ export interface Video {
   meter: boolean;
 }
 
-export const BEST: Readonly<Video> = { engine: 'fast', fps: 0, sharpness: 1, snow: 'full', glass: true, rest: false, meter: false };
+export const BEST: Readonly<Video> = { style: 'solid', engine: 'fast', fps: 0, sharpness: 1, snow: 'full', glass: true, rest: false, meter: false };
 const KEY = 'agentlings.video';
 
 export class VideoSettings {
@@ -30,7 +32,7 @@ export class VideoSettings {
     try {
       const kept = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Video>;
       const take = <K extends keyof Video>(k: K, ok: readonly Video[K][]) => { if (ok.includes(kept[k] as Video[K])) this.now[k] = kept[k] as Video[K]; };
-      take('engine', ['fast', 'classic']); take('fps', [0, 30, 15]); take('sharpness', [1, 0.75, 0.5]); take('snow', ['full', 'light']);
+      take('style', ['solid', 'flat']); take('engine', ['fast', 'classic']); take('fps', [0, 30, 15]); take('sharpness', [1, 0.75, 0.5]); take('snow', ['full', 'light']);
       take('glass', [true, false]); take('rest', [true, false]); take('meter', [true, false]);
     } catch { /* Best settings. */ }
   }

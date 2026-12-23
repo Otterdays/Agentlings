@@ -10,6 +10,8 @@ export interface AgentLook {
   shirt: string;
   accent: string;
   hat: Hat;
+  /** Hair style, for the solid crew. */
+  cut?: 'short' | 'bob' | 'braids' | 'curls';
   /** Recolours the santa, beanie and elf hats. */
   hatColour?: string;
 }

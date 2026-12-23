@@ -13,6 +13,10 @@ const CENTRE = 47;
 const PITCH = 0.27;
 /** Models are re-rendered this often. Between renders the picture still glides at full frame rate. */
 const INTERVAL = 1 / 30;
+/** At most this many already-drawn models refresh on one GPU frame, preventing a frame-time spiral when many are on screen. */
+const MAX_REFRESH_PER_FRAME = 2;
+let refreshAt = 0;
+let refreshedThisFrame = 0;
 
 export const SHAPES = /* glsl */ `
 const vec3 INK = vec3(.168, .10, .078);
@@ -143,7 +147,11 @@ export function solidModel(label: string, parts: string, model: string) {
       if (!scout || !guided) return false;
       // Never coarser than the screen, so models stay sharp however big it is.
       const size = Math.min(1024, Math.ceil(FRAME * scale * 1.5), Math.max(400, Math.ceil(FRAME * scale * 1.2)));
-      if (stale(size) || !fast.holds(frame.slot)) {
+      const must = size !== frame.size || !fast.holds(frame.slot);
+      const now = performance.now();
+      if (now - refreshAt > 8) { refreshAt = now; refreshedThisFrame = 0; }
+      if (must || (stale(size) && refreshedThisFrame < MAX_REFRESH_PER_FRAME)) {
+        if (!must) refreshedThisFrame++;
         const first = frame.at < 0, small = Math.ceil(size / BLOCK);
         fast.model(frame.slot, size, small, () => {
           scout.go(); set(fg, scout.uniform); fg.uniform1f(scout.uniform('uReach'), (FRAME / small) * Math.SQRT1_2);
@@ -152,7 +160,7 @@ export function solidModel(label: string, parts: string, model: string) {
           guided.go(); set(fg, guided.uniform); fg.uniform1i(guided.uniform('uScout'), unit);
           fg.drawArrays(fg.TRIANGLES, 0, 3);
         });
-        // Take turns, so two animals never land on the same frame.
+        // Take turns, so models never all land on the same frame.
         frame.size = size; frame.at = first && frame.slot.index % 2 ? t - INTERVAL / 2 : t;
       }
       fast.drawModel(frame.slot, -FRAME / 2, top, FRAME, FRAME);

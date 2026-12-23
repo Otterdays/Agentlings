@@ -63,7 +63,7 @@ function drawDesk(c: C, p: Pt, on: boolean, accent: string, festive: boolean, se
 }
 
 /** What the monitor shows: scrolling code at work, a drifting snowflake when idle. */
-function drawScreen(c: C, p: Pt, power: number, working: boolean, t: number, seed: number) {
+export function drawScreen(c: C, p: Pt, power: number, working: boolean, t: number, seed: number) {
   const s = SCREEN, cx = CUB.w / 2;
   c.save(); c.translate(p.x, p.y); c.globalAlpha = power; c.beginPath(); c.rect(s.x + 1, s.y + 1, s.w - 2, s.h - 2); c.clip();
   c.fillStyle = working ? '#1f4a4d' : '#2f5f68'; c.fillRect(s.x, s.y, s.w, s.h);

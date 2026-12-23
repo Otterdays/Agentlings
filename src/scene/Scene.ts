@@ -4,13 +4,15 @@ import type { RoomId } from '../core/types';
 import type { VideoSettings } from '../core/video';
 import { Actor } from './actor';
 import { drawAgentSprite } from './agentSprite';
+import { drawCrewV2 } from './crew-v2/renderer';
+import { drawFurniture } from './furniture/draw';
 import { CatBody } from './critters/cat-v2/CatBody';
 import { CritterBody } from './critters/CritterBody';
-import { glow, seen, setSeen, shadow, still, type C } from './draw';
+import { glow, seen, seenAt, setSeen, shadow, still, type C } from './draw';
 import { Painter, type Tile } from './gpu/painter';
 import { buildWalkGrid, CUB, cubicleAt, LAYOUTS, seatOf, yardOf, type Layout } from './layout';
 import { drawCritterBubble, drawNameTag, drawStatus, drawWorkParticles } from './overlay';
-import { drawArmchair, drawBoard, drawCat, drawChair, drawCoffeeBar, drawCubicle, drawDecorGlow, drawLongTable, drawStool, drawTable, drawTreeLive, drawTreeSprite, drawWallBulbs, drawWallDecorStatic, hangLights, trainCars, type Lights } from './props';
+import { drawArmchair, drawBoard, drawCat, drawChair, drawCoffeeBar, drawCubicle, drawDecorGlow, drawLongTable, drawScreen, drawStool, drawTable, drawTreeLive, drawTreeSprite, drawWallBulbs, drawWallDecorStatic, hangLights, steam, trainCars, type Lights } from './props';
 import { drawAmbient, drawFire, drawOutdoorSnow, drawStaticRoom, drawWindowSnow, windowGlass } from './room';
 import { dropPictures } from './world/solidProp';
 import { drawEmbers, drawValleyLive, duskLight, LIT_HOUSE, paintLodgeLight, paintTile, valleyGlow, valleyItems, valleyLights } from './world/Valley';
@@ -390,22 +392,76 @@ export class Scene {
     }
 
     // Painter's order by the y of whatever touches the floor.
+    const solid = this.video.get().style === 'solid', festive = this.xmas > 0.5;
     const { table, board, coffee, chairs, tree, longTable, cat } = L;
     const items: { y: number; draw: () => void }[] = [
-      { y: table.y, draw: () => drawTable(c, table, t, this.xmas) },
-      { y: board.y, draw: () => drawBoard(c, board) },
-      { y: coffee.y, draw: () => drawCoffeeBar(c, coffee, t, this.xmas) },
-      ...chairs.map((p) => ({ y: p.y - 8, draw: () => drawArmchair(c, p) })),
+      { y: table.y, draw: () => {
+        if (solid) {
+          c.save(); c.translate(table.x, table.y + 8);
+          const ok = drawFurniture(c, 'table', { on: true, christmas: festive }, scale);
+          c.restore();
+          if (ok) { steam(c, table.x + 12, table.y - 24, t); return; }
+        }
+        drawTable(c, table, t, this.xmas);
+      } },
+      { y: board.y, draw: () => {
+        if (solid) {
+          c.save(); c.translate(board.x, board.y + 2);
+          const ok = drawFurniture(c, 'board', { on: true, christmas: festive }, scale);
+          c.restore();
+          if (ok) return;
+        }
+        drawBoard(c, board);
+      } },
+      { y: coffee.y, draw: () => {
+        if (solid) {
+          c.save(); c.translate(coffee.x, coffee.y + 2);
+          const ok = drawFurniture(c, 'coffee', { on: true, christmas: festive }, scale);
+          c.restore();
+          if (ok) { steam(c, coffee.x - 18, coffee.y - 60, t); return; }
+        }
+        drawCoffeeBar(c, coffee, t, this.xmas);
+      } },
+      ...chairs.map((p) => ({ y: p.y - 8, draw: () => {
+        if (solid) {
+          c.save(); c.translate(p.x, p.y + 4);
+          const ok = drawFurniture(c, 'armchair', { on: true, christmas: festive }, scale);
+          c.restore();
+          if (ok) return;
+        }
+        drawArmchair(c, p);
+      } })),
     ];
     if (longTable && seen(longTable.x, 160)) {
-      items.push({ y: longTable.y, draw: () => drawLongTable(c, longTable, t, this.xmas) });
-      for (const p of L.spots) if (p.id.startsWith('bench')) items.push({ y: p.y - 1, draw: () => drawStool(c, p) });
+      items.push({ y: longTable.y, draw: () => {
+        if (solid) {
+          c.save(); c.translate(longTable.x, longTable.y + 20);
+          const ok = drawFurniture(c, 'longtable', { on: true, christmas: festive }, scale);
+          c.restore();
+          if (ok) { for (const dx of [-102, 102]) steam(c, longTable.x + dx, longTable.y - 22, t + dx); return; }
+        }
+        drawLongTable(c, longTable, t, this.xmas);
+      } });
+      for (const p of L.spots) if (p.id.startsWith('bench')) items.push({ y: p.y - 1, draw: () => {
+        if (solid) {
+          c.save(); c.translate(p.x, p.y + 4);
+          const ok = drawFurniture(c, 'stool', { on: true, christmas: festive }, scale);
+          c.restore();
+          if (ok) return;
+        }
+        drawStool(c, p);
+      } });
     }
     if (cat) items.push({ y: cat.y, draw: () => drawCat(c, cat, t) });
     if (this.xmas > 0.01 && seen(tree.x, 160)) {
       items.push({ y: tree.y, draw: () => {
         c.save(); c.translate(tree.x, tree.y); c.scale(tree.scale, tree.scale);
         const grow = this.xmas > 0.999 ? 1 : this.xmas;
+        if (solid) {
+          c.scale(grow, grow);
+          if (drawFurniture(c, 'tree', { on: true, christmas: true }, scale * tree.scale)) { drawTreeLive(c, t); c.restore(); return; }
+          c.scale(1 / grow, 1 / grow);
+        }
         if (gpu) { still(c, 'tree', -85, -180, 170, 210, drawTreeSprite, grow); c.scale(grow, grow); }
         else { c.scale(this.xmas, this.xmas); c.drawImage(this.tree, -85, -180, 170, 210); }
         drawTreeLive(c, t); c.restore();
@@ -416,15 +472,48 @@ export class Scene {
       const p = cubicleAt(L, cub), seat = seatOf(L, cub), sitter = this.actors.find((a) => a.seated && a.spot.id === cub.id);
       if (!seen(seat.x, 120)) return;
       const panel = PANELS[i % PANELS.length], colour = cub.enabled ? panel : '#80736e';
-      items.push({ y: p.y + CUB.deskBottom, draw: () => drawCubicle(c, p, this.power.get(cub.id)!, sitter?.agent.status === 'working', panel, this.xmas, t, i + 1) });
+      items.push({ y: p.y + CUB.deskBottom, draw: () => {
+        const power = this.power.get(cub.id)!, working = sitter?.agent.status === 'working';
+        if (solid) {
+          c.save(); c.translate(p.x + CUB.w / 2, p.y + CUB.deskBottom - 16);
+          const ok = drawFurniture(c, 'desk', { on: power > 0.5, kind: i % 6, christmas: festive }, scale);
+          c.restore();
+          if (ok) {
+            if (power > 0.02) {
+              c.save(); c.translate(p.x + CUB.w / 2, p.y - 1); c.scale(0.92, 0.88);
+              drawScreen(c, { x: -CUB.w / 2, y: -9 }, power, working, t, i + 1);
+              c.restore();
+            }
+            if (power > 0.5) steam(c, p.x + CUB.w - 38, p.y + 22, t + i + 1);
+            return;
+          }
+        }
+        drawCubicle(c, p, power, working, panel, this.xmas, t, i + 1);
+      } });
       items.push({ y: seat.y - 1, draw: () => {
         const dy = cub.enabled ? 0 : -10; // Tucked in when vacant.
+        if (solid) {
+          c.save(); c.translate(seat.x, seat.y + dy + 6);
+          const ok = drawFurniture(c, 'chair', { on: cub.enabled, kind: 1, christmas: festive }, scale);
+          if (ok && sitter?.dir === 'down') drawFurniture(c, 'chair', { on: cub.enabled, kind: 3, christmas: festive }, scale);
+          c.restore();
+          if (ok) return;
+        }
         drawChair(c, seat.x, seat.y + dy, colour, 'base');
         if (sitter?.dir === 'down') drawChair(c, seat.x, seat.y, colour, 'behind');
       } });
-      if (!sitter || sitter.dir === 'up') items.push({ y: seat.y + 1, draw: () => drawChair(c, seat.x, seat.y + (cub.enabled ? 0 : -10), colour, 'front') });
+      if (!sitter || sitter.dir === 'up') items.push({ y: seat.y + 1, draw: () => {
+        const dy = cub.enabled ? 0 : -10;
+        if (solid) {
+          c.save(); c.translate(seat.x, seat.y + dy + 6);
+          const ok = drawFurniture(c, 'chair', { on: cub.enabled, kind: 2, christmas: festive }, scale);
+          c.restore();
+          if (ok) return;
+        }
+        drawChair(c, seat.x, seat.y + dy, colour, 'front');
+      } });
     });
-    for (const a of this.actors) if (seen(a.x, 60)) items.push({ y: a.y, draw: () => this.drawActor(a, t) });
+    for (const a of this.actors) if (seenAt(a.x, a.y - 36, 60, 70)) items.push({ y: a.y, draw: () => this.drawActor(a, t) });
     for (const b of this.critters) items.push({ y: b.y, draw: () => b.draw(c, t, this.xmas > 0.5, scale) });
     for (const b of this.cats) items.push({ y: b.y, draw: () => b.draw(c, t, this.xmas > 0.5, scale) });
     if (world) { items.push(...valleyItems(c, scale, ox, oy, this.xmas > 0.5, wt, this.drawn)); drawValleyLive(c, wt); }
@@ -473,11 +562,16 @@ export class Scene {
     if (!a.seated) shadow(c, a.x, a.y, 19, 7, 0.3);
     c.save(); c.translate(a.x + sx, a.y - (a.seated ? 7 : 0));
     const working = status === 'working' && a.arrived;
-    drawAgentSprite(c, look, {
-      t: t + offset, dir: working && !a.atDesk ? 'down' : a.dir, stride: a.stride, moving: a.moving, seated: a.seated, typing: working,
-      laptop: working && !a.atDesk, mug: a.arrived && a.spot.id === 'chairL' && status === 'idle',
-      mood: !a.arrived ? 'calm' : upset ? 'upset' : status === 'needs_input' ? 'asking' : 'calm',
-    });
+    const solid = this.video.get().style === 'solid' && drawCrewV2(c, look, {
+      ...a.pose, t: t + offset, phase: a.phase, gait: 34, look: 0, yaw: a.yaw, calm: this.calm.matches, christmas: this.xmas > 0.5,
+    }, this.scale, a.frame);
+    if (!solid) {
+      drawAgentSprite(c, look, {
+        t: t + offset, dir: working && !a.atDesk ? 'down' : a.dir, stride: a.stride, moving: a.moving, seated: a.seated, typing: working,
+        laptop: working && !a.atDesk, mug: a.arrived && a.spot.id === 'chairL' && status === 'idle',
+        mood: !a.arrived ? 'calm' : upset ? 'upset' : status === 'needs_input' ? 'asking' : 'calm',
+      });
+    }
     c.restore();
   }
 

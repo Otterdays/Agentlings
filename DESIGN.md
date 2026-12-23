@@ -100,7 +100,9 @@ Ryan approved Deer v2 as the model style for this project. Every new character, 
 | Deer v1 | Old method, kept to compare. Do not copy it |
 | Cat v2 | Built to the standard, waiting on Ryan's verdict. Sheet: `/sheet.html?design=cat-v2` |
 | Cat v1 | The old flat cat, still in the Lodge to compare |
-| Agents, furniture, rooms | Older flat drawing. Still in use. Move them to the standard only when Ryan asks |
+| Crew v2 (8 agents) | Built to the standard, waiting on Ryan's verdict. Sheets: `/sheet.html?design=crew-pip` and the rest. Switch to Flat in Video settings to compare |
+| Solid furniture (9 pieces) | Built to the standard, waiting on Ryan's verdict. Sheets: `/sheet.html?design=furn-desk` and the rest. Switch to Flat in Video settings to compare |
+| Rooms (walls, floors, windows, fireplace) | Older flat drawing. Still in use. Move them to the standard only when Ryan asks |
 | Valley: land and 14 solid models | Approved 2026-12-23. Built to the standard. Sheets: `/sheet.html?design=valley-cottage` and the rest |
 | Toolbar and crew panel | Approved glass direction |
 | Video panel | Same glass, new, waiting on Ryan's verdict |

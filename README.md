@@ -33,7 +33,7 @@ Two reindeer roam the snow outside, and a cat has the run of the house. The agen
 
 | | |
 | --- | --- |
-| **Solid characters** | Deer v2 and Cat v2 are built from real 3D parts, blended into one hide by a WebGL shader. |
+| **Solid characters & furniture** | Deer v2, Cat v2, the 8 crew members, 9 pieces of indoor furniture and 14 Valley models are built from real 3D parts, blended by WebGL shaders. |
 | **Three places** | The **Cabin** for six desks, the **Lodge** for twelve, or the **Valley**: the Lodge with a whole snowy world outside. Switch in the toolbar. |
 | **Measured speed** | `npm run perf` checks frame rate and drawing cost against a written budget. |
 | **Pose sheet** | Every design is shown in 25 positions on `/sheet.html`. |
@@ -109,6 +109,7 @@ Press **Video** in the crew panel. Everything starts at its best, nothing turns 
 
 | Setting | Choices |
 | --- | --- |
+| Style | Solid (3D models for crew and furniture) or Flat (the older 2D drawing, kept to compare) |
 | Sharpness | Full, 75%, 50% of the screen's pixels |
 | Frames a second | Most (follows the screen), 30, 15 |
 | Snowfall | Full, Light |
@@ -190,7 +191,9 @@ Agentlings/
 │   ├── brains/               # what the characters do, one folder per brain
 │   ├── core/                 # typed state and the store, where everything meets
 │   ├── scene/                # draws the rooms and moves the bodies
+│   │   ├── crew-v2/          # solid 3D crew models and jointed skeleton
 │   │   ├── critters/         # Deer v1, Deer v2, Cat v1 and Cat v2
+│   │   ├── furniture/        # 9 solid 3D indoor furniture models
 │   │   ├── gpu/              # the painter that draws the room on the graphics card
 │   │   └── world/            # the Valley: its map, its land and its solid models
 │   ├── sheet/                # the pose sheet page

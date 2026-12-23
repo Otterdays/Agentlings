@@ -3,6 +3,8 @@ import { drawReindeerV2, newFrame } from '../scene/critters/reindeer-v2/renderer
 import type { CritterPose } from '../scene/critters/pose';
 import type { C } from '../scene/draw';
 import { CAT_POSITIONS } from './cat';
+import { CREW_SHEETS } from './crew-v2';
+import { FURNITURE_SHEETS } from './furniture';
 import { VALLEY_SHEETS } from './valley';
 
 /** DESIGN.md: 25 positions is the bare minimum for anything we design. */
@@ -68,6 +70,8 @@ export const SHEETS: Sheet[] = [
   { id: 'cat-v2', name: 'Cat v2', wall: 'wood', positions: CAT_POSITIONS },
   { id: 'deer-v2', name: 'Deer v2', positions: reindeer((c, p, scale, i) => { frames[i].at = -1; drawReindeerV2(c, p, scale, frames[i], 1200); }) },
   { id: 'deer-v1', name: 'Deer v1', positions: reindeer((c, p) => { if (Math.cos(p.yaw) < -0.01) c.scale(-1, 1); drawReindeer(c, p); }) },
+  ...CREW_SHEETS,
+  ...FURNITURE_SHEETS,
   ...VALLEY_SHEETS,
 ];
 

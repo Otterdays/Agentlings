@@ -4,6 +4,7 @@ import { h, shine } from './ui';
 /** One row of choices. The first is always the best looking. */
 interface Row { key: keyof Video; label: string; choices: [label: string, value: Video[keyof Video]][] }
 const ROWS: Row[] = [
+  { key: 'style', label: 'Style', choices: [['Solid', 'solid'], ['Flat', 'flat']] },
   { key: 'sharpness', label: 'Sharpness', choices: [['Full', 1], ['75%', 0.75], ['50%', 0.5]] },
   { key: 'fps', label: 'Frames a second', choices: [['Most', 0], ['30', 30], ['15', 15]] },
   { key: 'snow', label: 'Snowfall', choices: [['Full', 'full'], ['Light', 'light']] },
